@@ -2,6 +2,8 @@
 
 Retrofit IoT monitor for elevators in older Egyptian buildings. CIE 448 IoT Systems Engineering, Zewail City, Fall 2026.
 
+Repository: https://github.com/NotCodingRN/asanseer-guard
+
 **Team:** Youssef Mamdouh (202300659), Youssef Zaher Fouda (202300641), Mohamed Alsayed Selim (202300898), Alaa Mohamed Aladdin (202300746).
 
 ```
