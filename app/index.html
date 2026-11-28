@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asanseer Guard</title>
+<script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
+<style>
+  :root { --bg:#0c1016; --card:#151c25; --line:#2a3442; --text:#eef1f4; --muted:#95a1b2; --amber:#ffb020; --red:#ff5b4f; --green:#38d996; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, "Segoe UI", Tahoma, sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:20px 16px 40px; display:grid; gap:14px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:22px; }
+  .pill { padding:4px 12px; border-radius:99px; border:1px solid var(--line); font-size:13px; color:var(--muted); }
+  .pill.ok { color:var(--green); border-color:var(--green); }
+  .pill.bad { color:var(--red); border-color:var(--red); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .stat { text-align:center; }
+  .label { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.08em; }
+  .floor { font:700 64px/1.1 ui-monospace, Consolas, monospace; color:var(--amber); }
+  .val { font-size:22px; font-weight:600; margin-top:6px; }
+  #banner { display:none; border-color:var(--red); background:#2a1416; font-size:20px; font-weight:600; direction:rtl; text-align:right; }
+  #banner.show { display:block; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; }
+  button { background:var(--amber); color:#17120a; border:0; border-radius:12px; padding:10px 18px; font:600 15px system-ui; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+  button:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; max-height:320px; overflow:auto; }
+  li { padding:8px 10px; border-radius:10px; background:#10161e; display:flex; justify-content:space-between; gap:10px; }
+  li .ar { direction:rtl; }
+  li time { color:var(--muted); font-size:13px; white-space:nowrap; }
+  @media (max-width:480px) { .floor { font-size:48px; } .val { font-size:18px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Asanseer Guard · عمارة ١٢</h1>
+    <span class="pill" id="conn">Connecting…</span>
+  </header>
+
+  <div class="card" id="banner" role="alert"></div>
+
+  <div class="card grid">
+    <div class="stat"><div class="label">Floor</div><div class="floor" id="floor">–</div><div class="label" id="between"></div></div>
+    <div class="stat"><div class="label">Door</div><div class="val" id="door">–</div></div>
+    <div class="stat"><div class="label">Cabin</div><div class="val" id="moving">–</div></div>
+  </div>
+
+  <div class="card">
+    <div class="btns">
+      <button id="btnStatus">Refresh status</button>
+      <button class="ghost" id="btnCal">Cabin is at ground floor: calibrate</button>
+    </div>
+    <p class="label" style="margin:10px 0 0">Last update: <span id="seen">never</span></p>
+  </div>
+
+  <div class="card">
+    <div class="label" style="margin-bottom:8px">Event log</div>
+    <ul id="log"></ul>
+  </div>
+</main>
+
+<script>
+const SITE = 'zc448-asg-7k2';               // must match SITE in the ESP32 sketch
+const base = `asg/${SITE}/`;
+const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const floorAr = f => f === 0 ? 'الأرضي' : 'الدور ' + ar(f);
+const $ = id => document.getElementById(id);
+let lastSeen = 0;
+
+const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', { clientId: 'asg-app-' + Math.random().toString(16).slice(2, 8) });
+client.on('connect', () => { setConn('Connected to broker', 'ok'); client.subscribe(base + '#'); client.publish(base + 'cmd', 'status'); });
+client.on('close', () => setConn('Disconnected', 'bad'));
+
+client.on('message', (topic, payload) => {
+  const leaf = topic.slice(base.length), text = payload.toString();
+  if (leaf === 'status') return setConn(text === 'online' ? 'Gateway online' : 'Gateway offline', text === 'online' ? 'ok' : 'bad');
+  let m; try { m = JSON.parse(text); } catch { return; }
+  if (leaf === 'telemetry') showTele(m);
+  if (leaf === 'event') showEvent(m);
+});
+
+function setConn(t, cls) { const c = $('conn'); c.textContent = t; c.className = 'pill ' + cls; }
+
+function showTele(m) {
+  lastSeen = Date.now();
+  $('floor').textContent = m.floor === 0 ? 'G' : m.floor;
+  $('between').textContent = m.between ? 'between floors' : '';
+  $('door').textContent = m.door ? `Open ${m.open_s}s` : 'Closed';
+  $('door').style.color = m.door ? (m.open_s >= 10 ? 'var(--red)' : 'var(--amber)') : 'var(--green)';
+  $('moving').textContent = m.moving ? 'Moving' : 'Stopped';
+}
+
+function showEvent(m) {
+  const msg = {
+    door_open:   `باب الأسانسير مفتوح في ${floorAr(m.floor)} من ${ar(m.open_s)} ثانية`,
+    door_closed: `اتقفل ✓ فضل مفتوح ${ar(m.open_s)} ثانية`,
+    stuck:       `الأسانسير واقف بين دورين جنب ${floorAr(m.floor)}، ممكن حد يكون محبوس`,
+    calibrated:  'تمت المعايرة: الكابينة في الدور الأرضي',
+    floor_set:   `اتسجل ${floorAr(m.floor)} (${ar(m.p)} باسكال)`,
+    floors_cleared: 'اتمسحت كل الأدوار المتسجلة',
+  }[m.e] || m.e;
+  const alert = m.e === 'door_open' || m.e === 'stuck';
+  if (alert) { $('banner').textContent = msg; $('banner').classList.add('show'); }
+  if (m.e === 'door_closed') $('banner').classList.remove('show');
+  const li = document.createElement('li');
+  li.innerHTML = `<time>${new Date().toLocaleTimeString()}</time>`;
+  const span = document.createElement('span'); span.className = 'ar'; span.textContent = msg;
+  li.prepend(span); $('log').prepend(li);
+}
+
+$('btnStatus').onclick = () => client.publish(base + 'cmd', 'status');
+$('btnCal').onclick = () => client.publish(base + 'cmd', 'calibrate');
+setInterval(() => {
+  $('seen').textContent = lastSeen ? `${Math.round((Date.now() - lastSeen) / 1000)} s ago` : 'never';
+  if (lastSeen && Date.now() - lastSeen > 5000) setConn('Node silent', 'bad');
+}, 1000);
+</script>
+</body>
+</html>

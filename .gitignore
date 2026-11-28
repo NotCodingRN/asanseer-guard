@@ -1,0 +1,4 @@
+esp32_gateway/secrets.h
+build/
+*.bin
+*.elf
