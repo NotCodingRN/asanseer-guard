@@ -17,7 +17,7 @@ BMP180 + MPU-6050 + door contact ──I²C/GPIO──▶ STM32F401 Black Pill �
 |---|---|
 | `stm32_node/` | STM32 firmware: reads the sensors, decides floor, motion, door-left-open and stuck events, sends JSON lines |
 | `esp32_gateway/` | ESP32 firmware: forwards the STM32's lines to MQTT and relays app commands back |
-| `esp32_hw_test/` | ESP32 firmware for bench testing without Wi-Fi: shows readings in plain words, forwards typed commands |
+| `esp32_hw_test/` | ESP32 firmware for bench testing without a router: its own Wi-Fi hotspot and web page (live readings, floor calibration), plus the same in the Serial Monitor |
 | `app/index.html` | Web app: live floor, door and cabin state, Arabic alerts, event log, commands |
 
 ## Hardware and wiring
@@ -50,11 +50,11 @@ A9 on our Black Pill is faulty, so the link uses USART2 on A2/A3 instead of USAR
 1. **STM32**: open `stm32_node/stm32_node.ino`. Tools: Board *Generic STM32F4 series*, part *BlackPill F401CC*, Upload *STM32CubeProgrammer (SWD)*, U(S)ART *Enabled (generic 'Serial')*, USB support *None*. Upload with the ST-Link connected.
 2. **ESP32**: copy `esp32_gateway/secrets.example.h` to `esp32_gateway/secrets.h` and put in a 2.4 GHz Wi-Fi name and password. Open `esp32_gateway/esp32_gateway.ino`, Board *ESP32 Dev Module*, upload. The Serial Monitor (115200) shows `MQTT connected`, then the STM32's JSON lines.
 3. **App**: open `app/index.html` in Chrome on any device with internet. It shows *Gateway online* and the live state.
-4. **Bench test without Wi-Fi**: flash `esp32_hw_test/esp32_hw_test.ino` instead of the gateway and use its Serial Monitor (line ending *Newline*).
+4. **Bench test without a router**: flash `esp32_hw_test/esp32_hw_test.ino` instead of the gateway. Connect a phone to Wi-Fi `AsanseerGuard` (password `asanseer123`, change it in the sketch) and open `http://192.168.4.1`. If the phone drops the network for having no internet, choose "stay connected" or turn off mobile data. The Serial Monitor (line ending *Newline*) still works too.
 
 ### Floor calibration
 
-Put the cabin at each floor, hold still about 3 s, and send `S0` … `S4` (type `s0` … `s4` in the hardware-test monitor). Values are saved in the STM32's flash. `L` lists them, `X` clears them, `C` is the same as `S0`.
+Put the cabin at each floor, hold still about 3 s, and send `S0` … `S4` (press G, 1 … 4 on the hardware-test web page, or type `s0` … `s4` in its Serial Monitor). Values are saved in the STM32's flash. `L` lists them, `X` clears them, `C` is the same as `S0`.
 
 ## Data contract
 
