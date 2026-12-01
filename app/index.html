@@ -67,7 +67,7 @@
 const SITE = 'zc448-asg-7k2';               // must match SITE in the ESP32 sketch
 const base = `asg/${SITE}/`;
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-const floorAr = f => f === 0 ? 'الأرضي' : 'الدور ' + ar(f);
+const floorAr = f => f === 0 ? 'الأرضي' : f < 0 ? 'البدروم' + (f < -1 ? ' ' + ar(-f) : '') : 'الدور ' + ar(f);
 const $ = id => document.getElementById(id);
 let lastSeen = 0;
 

@@ -54,7 +54,7 @@ A9 on our Black Pill is faulty, so the link uses USART2 on A2/A3 instead of USAR
 
 ### Floor calibration
 
-Put the cabin at each floor, hold still about 3 s, and send `S0` … `S4` (press G, 1 … 4 on the hardware-test web page, or type `s0` … `s4` in its Serial Monitor). Values are saved in the STM32's flash. `L` lists them, `X` clears them, `C` is the same as `S0`.
+Put the cabin at a floor, hold still about 3 s, and send `S<name>`, where the name is a whole number from −99 to 99 (`S-1` basement, `S0` ground, `S3` …). On the hardware-test web page, type the name and press **Record here**; in its Serial Monitor, type e.g. `s-1`. Recording an existing name replaces it. Up to 12 floors are kept in the STM32's flash. `L` lists them, `X` deletes all of them (the floor is then estimated from height until you record new ones), `C` is the same as `S0`. A fresh board starts with the five floors measured in our test building (0–4).
 
 ## Data contract
 
@@ -66,10 +66,10 @@ STM32 → ESP32: one JSON object per line, 115200 baud 8N1.
 | Door left open | `{"t":"evt","e":"door_open","floor":2,"open_s":10}` | Door open ≥ 10 s (60 s in the product) |
 | Door closed | `{"t":"evt","e":"door_closed","floor":2,"open_s":34}` | Door closes after an alert |
 | Stuck | `{"t":"evt","e":"stuck","floor":2}` | Still and between floors ≥ 20 s |
-| Floor saved | `{"t":"evt","e":"floor_set","floor":3,"p":100262}` | After an `S<n>` command |
-| Floor table | `{"t":"floors","p":[100400,100355,100306,100262,100223]}` | At boot and after `L` (−1 = not set) |
+| Floor saved | `{"t":"evt","e":"floor_set","floor":-1,"p":100450}` | After an `S<name>` command |
+| Floor table | `{"t":"floors","n":[-1,0,1],"p":[100450,100400,100355]}` (names, pressures) | At boot, after `L`, and after every change |
 
-ESP32 → STM32 commands (one per line): `S0`–`S4`, `L`, `X`, `C`.
+ESP32 → STM32 commands (one per line): `S<name>` (−99 … 99), `L`, `X`, `C`. Floor numbers in all messages are these names, so they can be negative.
 
 MQTT (broker `broker.hivemq.com`, site id `zc448-asg-7k2` in both the gateway and the app):
 
