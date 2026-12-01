@@ -114,7 +114,7 @@ async function tick(){try{
  $('ft').innerHTML=d.floors.map((v,i)=>'<tr><td>'+(i?'Floor '+i:'Ground')+'<td style=text-align:right>'+(v<0?'not set':v+' Pa')).join('');
  $('log').textContent=d.log.join('\n');
 }catch(e){$('st').textContent='ESP32 not reachable';$('st').className='l bad'}}
-setInterval(tick,1000);tick();
+setInterval(tick,1000);tick();cmd('L');
 </script></body></html>)HTML";
 
 void handleData() {

@@ -23,6 +23,8 @@ const uint32_t MAGIC = 0xA5A50005;  // marks valid floor data in flash
 Uart ESPLink(PA3, PA2);             // RX = A3, TX = A2 (A9 on this board is faulty)
 Adafruit_BMP085 bmp;
 float floorP[NFLOORS];              // pressure (Pa) at each floor, NAN = not set
+// shortcut: measured in our test building on one day; weather shifts them, so re-save S0..S4 on site
+const float DEFAULT_P[NFLOORS] = {100400, 100355, 100306, 100262, 100223};
 float p0 = 0, pFilt = 0, lastP = 0; // p0 = reference for "dp" and the uncalibrated fallback
 uint32_t doorOpenedAt = 0, stillSince = 0;
 bool doorAlerted = false, stuckAlerted = false;
@@ -48,7 +50,7 @@ void saveFloors() { EEPROM.put(0, MAGIC); EEPROM.put(4, floorP); }
 void loadFloors() {
   uint32_t m; EEPROM.get(0, m);
   if (m == MAGIC) EEPROM.get(4, floorP);
-  else for (int i = 0; i < NFLOORS; i++) floorP[i] = NAN;
+  else for (int i = 0; i < NFLOORS; i++) floorP[i] = DEFAULT_P[i];   // nothing saved yet: use the measured defaults
   if (!isnan(floorP[0])) p0 = floorP[0];
 }
 
