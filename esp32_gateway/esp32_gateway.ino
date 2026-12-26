@@ -1,5 +1,5 @@
 // Asanseer Guard - ESP32 Wi-Fi gateway.
-// Reads JSON lines from the STM32 on Serial2 (RX2/GPIO16 <- STM32 TX, TX2/GPIO17 -> STM32 RX) and publishes them over MQTT.
+// Reads JSON lines from the STM32 on Serial2 (D32 <- STM32 A2, D33 -> STM32 A3) and publishes them over MQTT.
 // Commands from the app arrive on asg/<SITE>/cmd: "status" (republish last state) or "calibrate" (re-zero floor).
 // Library: "PubSubClient" by Nick O'Leary.
 // shortcut: public broker with no TLS or login, fine for the demo; move to HiveMQ Cloud / AWS IoT with TLS for G3.
@@ -37,7 +37,7 @@ void connectAll() {
 
 void setup() {
   Serial.begin(115200);
-  Serial2.begin(115200, SERIAL_8N1, 16, 17);  // RX = RX2 (GPIO16), TX = TX2 (GPIO17)
+  Serial2.begin(115200, SERIAL_8N1, 32, 33);  // RX = D32, TX = D33 (see docs/wiring)
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   mqtt.setServer(BROKER, 1883);
   mqtt.setCallback(onCommand);

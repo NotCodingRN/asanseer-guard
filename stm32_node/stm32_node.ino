@@ -1,6 +1,6 @@
 // Asanseer Guard - STM32F401 Black Pill sensor node.
 // Reads BMP180 (floor), MPU-6050 (motion) and a magnetic door contact, decides events,
-// and sends one JSON line per second to the ESP32 over USART2 (A2 TX -> ESP32 RX2, A3 RX <- ESP32 TX2).
+// and sends one JSON line per second to the ESP32 over USART2 (A2 TX -> ESP32 D32, A3 RX <- ESP32 D33).
 // Floors are recorded one by one: put the cabin at a floor and send "S<name>", where the name is a
 // whole number from -99 to 99 (e.g. S-1 basement, S0 ground, S3). Up to 12 floors, saved in flash.
 // Commands (one per line): S<name> record this floor | L list floors | X delete all | C same as S0.

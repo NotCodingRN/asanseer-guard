@@ -4,7 +4,7 @@
 // The Serial Monitor still works too (line ending "Newline"):
 //   s<name>   = the board is at this floor now, record it (e.g. s-1, s0, s3)
 //   l         = list saved floors      x = delete all floors
-// Wiring: RX2 (GPIO16) <- STM32 A2, TX2 (GPIO17) -> STM32 A3, GND <-> GND.
+// Wiring: D32 <- STM32 A2, D33 -> STM32 A3, GND <-> GND (full drawing in docs/wiring).
 #include <WiFi.h>
 #include <WebServer.h>
 
@@ -160,7 +160,7 @@ void handleCmd() {
 
 void setup() {
   Serial.begin(115200);
-  Serial2.begin(115200, SERIAL_8N1, 16, 17);
+  Serial2.begin(115200, SERIAL_8N1, 32, 33);  // RX = D32, TX = D33 (see docs/wiring)
   WiFi.softAP(AP_SSID, AP_PASS);
   web.on("/", [] { web.send_P(200, "text/html", PAGE); });
   web.on("/data", handleData);
@@ -185,5 +185,5 @@ void loop() {
     else if (typed.length() < 16) typed += c;
   }
   static unsigned long warned = 0;
-  if (millis() - lastLine > 3000 && millis() - warned > 3000) { warned = millis(); Serial.println("(no data from STM32 - check A2->RX2 and GND)"); }
+  if (millis() - lastLine > 3000 && millis() - warned > 3000) { warned = millis(); Serial.println("(no data from STM32 - check A2->D32 and GND)"); }
 }

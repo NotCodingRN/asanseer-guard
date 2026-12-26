@@ -18,16 +18,19 @@ BMP180 + MPU-6050 + door contact ──I²C/GPIO──▶ STM32F401 Black Pill �
 | `stm32_node/` | STM32 firmware: reads the sensors, decides floor, motion, door-left-open and stuck events, sends JSON lines |
 | `esp32_gateway/` | ESP32 firmware: forwards the STM32's lines to MQTT and relays app commands back |
 | `esp32_hw_test/` | ESP32 firmware for bench testing without a router: its own Wi-Fi hotspot and web page (live readings, floor calibration), plus the same in the Serial Monitor |
+| `esp32_sim800_test/` | SIM800L bench test: SIM, signal, network, test SMS |
 | `app/index.html` | Web app: live floor, door and cabin state, Arabic alerts, event log, commands |
 
 ## Hardware and wiring
+
+Hole-by-hole breadboard drawings for the main unit, the SIM800L and the door units: `docs/wiring.pdf`.
 
 | Part | Black Pill | ESP32 |
 |---|---|---|
 | BMP180 and MPU-6050 (shared I²C) | 3V3, G, B6 (SCL), B7 (SDA) | – |
 | Magnetic door contact | B0 and G | – |
-| UART link (USART2) | A2 (TX) | RX2 (GPIO16) |
-| UART link | A3 (RX) | TX2 (GPIO17) |
+| UART link (USART2) | A2 (TX) | D32 (RX) |
+| UART link | A3 (RX) | D33 (TX) |
 | Ground | G | GND |
 | Programming | SWD header via ST-Link V2 | Micro-USB |
 

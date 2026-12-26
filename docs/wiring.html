@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Asanseer Guard Wiring</title>
+<style>
+@page { size: A4; margin: 10mm; }
+* { box-sizing: border-box; }
+body { font: 10.5pt/1.35 Arial, sans-serif; color: #111; background: #fff; margin: 0 auto; max-width: 190mm; }
+section { break-after: page; } section:last-of-type { break-after: auto; }
+h1 { font-size: 17pt; margin: 0 0 2pt; } h2 { font-size: 14pt; margin: 0 0 3pt; } h3 { font-size: 11pt; margin: 8pt 0 3pt; }
+p { margin: 3pt 0; } ul, ol { margin: 3pt 0; padding-left: 16pt; } li { margin: 2pt 0; }
+table { border-collapse: collapse; width: 100%; font-size: 9pt; } th, td { border: .6pt solid #999; padding: 2pt 4pt; text-align: left; vertical-align: top; } th { background: #eee; }
+.two { display: grid; grid-template-columns: 98mm 1fr; gap: 5mm; align-items: start; }
+.warn { border: 1.2pt solid #c62828; padding: 4pt 7pt; margin: 6pt 0; }
+.sw { display: inline-block; width: 9pt; height: 9pt; border-radius: 50%; margin-right: 4pt; vertical-align: -1pt; border: .5pt solid #555; }
+svg { width: 100%; height: auto; display: block; } svg text { font-family: Arial, sans-serif; }
+</style></head><body>
+
+<section>
+<h1>Asanseer Guard: breadboard wiring</h1>
+<p>Main unit = 2 full-size breadboards (63 rows). Door units = 2 identical small boards. The doors talk to the main ESP32 by radio, so no wires run between floors.</p>
+<svg id="sys" viewBox="0 0 760 500"></svg>
+<div class="warn"><b>Four power rules</b>
+<ol>
+<li>Board 1's red rail is <b>3.3 V</b>. Board 2's red rail is <b>battery (3.7–4.2 V)</b>. Never join the two red rails.</li>
+<li>All the blue (GND) rails on the main unit must be joined.</li>
+<li>The SIM800L gets power only from the battery rail, never from the ESP32 or the STM32.</li>
+<li>When the STM32 gets 5 V from the ESP32, take the <b>3.3 V wire off the ST-Link</b>. Leave only DIO, SCK and GND. Don't plug in the STM32's own USB either.</li>
+</ol></div>
+<h3>Parts</h3>
+<table><tr><th>Main unit</th><th>Each door unit (make 2)</th></tr><tr><td>ESP32, STM32 Black Pill, BMP180, MPU-6050, SIM800L with antenna and SIM, push button, 1 kΩ, 10 kΩ, 1000 µF (6.3 V or more), 18650 with holder, TP4056 with protection, 2 full-size breadboards, micro-USB supply for the ESP32</td><td>ESP32, magnetic door contact, small breadboard, micro-USB supply (charger or power bank)</td></tr></table>
+</section>
+
+<section><h2>Main unit, board 1: STM32, sensors, emergency button</h2>
+<div class="two"><svg id="b1"></svg><div>
+<p>Black Pill: USB-C end at row 1. Left pins in column <b>d</b> (B12 in d3), right pins in column <b>h</b> (5V in h3).</p>
+<table id="t1"></table>
+<p><b>Red rail = 3.3 V, made by the STM32.</b></p>
+<ul><li>Follow the names printed on your own sensor boards. Some are in a different order.</li>
+<li>XDA, XCL, AD0 and INT stay empty.</li>
+<li>Button: use two <b>diagonal</b> legs (e52 and f54). That works whichever way it is turned.</li>
+<li>B0: put a jumper from j9 to j4, or the old code thinks the cabin door is open. If you keep a door contact on the cabin, connect it there instead of the jumper.</li>
+<li>If the rail's coloured line has a gap near the middle, bridge it with a short wire on both red and blue.</li></ul>
+</div></div></section>
+
+<section><h2>Main unit, board 2: ESP32 and SIM800L</h2>
+<div class="two"><svg id="b2"></svg><div>
+<p>ESP32: USB end at row 63. Its left pins (EN … VIN) go in column <b>b</b>, with EN in b46 and VIN in b60. Column a stays free for wires. The other side lands in i or j and needs no wires.</p>
+<table id="t2"></table>
+<p><b>Red rail = battery, for the SIM800L only.</b></p>
+<ul><li>SIM800L: left pins in column <b>c</b>, antenna hole at row 10. The right-side pins stay empty.</li>
+<li>Capacitor: long leg (+) in b11, striped side (−) in b15.</li>
+<li>Put the SIM card in before you push the module into the breadboard (the slot is underneath), and attach the antenna before powering it.</li>
+<li>Charge the 18650 first, then unplug the TP4056's USB while testing.</li></ul>
+</div></div></section>
+
+<section><h2>Door unit (build two the same)</h2>
+<div class="two"><svg id="b3"></svg><div>
+<p>Same ESP32 position as board 2. On a small breadboard the row numbers differ, so follow the <b>pin names</b>.</p>
+<table id="t3"></table>
+<ul><li>Mount the magnet on the moving door and the contact on the frame, less than about 1 cm apart when closed.</li>
+<li>Closed door = contact closed = D27 reads LOW. The code turns on the internal pull-up, so no resistor is needed.</li>
+<li>The two units differ only by the floor number set in their code. Put a label on each.</li></ul>
+<h3>Before you switch on</h3>
+<ol><li>Everything unplugged: with a multimeter on beep mode, check red to blue on each board. A steady beep means a short. (A quick beep from the capacitor is normal.)</li>
+<li>Check that Board 1 red and Board 2 red do <b>not</b> beep together.</li>
+<li>Check that all blue rails <b>do</b> beep together.</li>
+<li>Plug in the ESP32's USB, with no battery yet. Board 1's red rail should read about 3.3 V.</li>
+<li>Now add the battery. Board 2's red rail should read 3.7–4.2 V.</li>
+<li>If anything gets hot, unplug it straight away.</li></ol>
+</div></div></section>
+
+<script>
+const C={red:'#d32f2f',vbat:'#ef6c00',gnd:'#222',scl:'#f9a825',sda:'#1565c0',tx:'#2e7d32',rx:'#8e24aa',five:'#d81b60',btn:'#00838f'};
+const P=13, OX=136, OY=34;                                   // pitch and offsets
+const COL={}; 'abcde'.split('').forEach((c,i)=>COL[c]=OX+(3.4+i)*P); 'fghij'.split('').forEach((c,i)=>COL[c]=OX+(10.4+i)*P);
+const RL={r:OX+P*.2,b:OX+P*1.2}, RR={r:OX+16.6*P,b:OX+17.6*P};  // left and right rails
+const Y=r=>OY+r*P, X=h=>COL[h[0]], YH=h=>Y(+h.slice(1));
+const T=(x,y,t,o={})=>`<text x="${x}" y="${y}" font-size="${o.s||8}" fill="${o.f||'#111'}" text-anchor="${o.a||'start'}" font-weight="${o.w||400}">${t}</text>`;
+const dot=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="3.6" fill="${c}" stroke="#fff" stroke-width=".8"/>`;
+const line=(d,c)=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="4"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2.3" stroke-linejoin="round"/>`;
+function board(redName){
+  let s=`<rect x="${OX-7}" y="${Y(.2)}" width="${P*18.6}" height="${P*63.6}" rx="5" fill="#f7f5ee" stroke="#aaa"/><rect x="${COL.e+P*.9}" y="${Y(.4)}" width="${P*1.2}" height="${P*63.2}" fill="#e6e2d4"/>`;
+  for(const R of [RL,RR]) for(const k of 'rb') s+=`<line x1="${R[k]-5}" x2="${R[k]-5}" y1="${Y(1)}" y2="${Y(63)}" stroke="${k=='r'?'#d32f2f':'#1565c0'}" stroke-width=".8"/>`;
+  for(let r=1;r<=63;r++){ for(const c in COL) s+=`<rect x="${COL[c]-1.6}" y="${Y(r)-1.6}" width="3.2" height="3.2" fill="#999"/>`;
+    if(r%6) for(const R of [RL,RR]) for(const k of 'rb') s+=`<rect x="${R[k]-1.6}" y="${Y(r)-1.6}" width="3.2" height="3.2" fill="#999"/>`;
+    if(r==1||r%5==0) s+=T(COL.a-9,Y(r)+2.5,r,{s:6.5,a:'end',f:'#666'})+T(COL.j+9,Y(r)+2.5,r,{s:6.5,f:'#666'}); }
+  for(const c in COL) s+=T(COL[c],Y(0)+1,c,{s:8,a:'middle',f:'#444'});
+  return s+T(RL.r,Y(0)-9,redName,{s:7.5,a:'middle',f:'#d32f2f',w:700})+T(RL.b+7,Y(0)+1,'GND',{s:7,a:'middle',f:'#1565c0',w:700});
+}
+const rr=r=>r%6?r:r+1;                                      // nearest rail hole
+const toRail=(h,k,c,half)=>{const y=YH(h),y2=half?y+P/2:y,R=Y(rr(Math.round((y2-OY)/P)));return line(`M${X(h)} ${y}V${y2}H${RL[k]+4}L${RL[k]} ${R}`,c)+dot(X(h),y,c)+dot(RL[k],R,c)};
+const lane=(h1,h2,x,c,half1)=>line(`M${X(h1)} ${YH(h1)}V${YH(h1)+(half1?P/2:0)}H${x}V${YH(h2)}H${X(h2)}`,c)+dot(X(h1),YH(h1),c)+dot(X(h2),YH(h2),c);
+const tag=(h,side,t,c)=>{const y=YH(h),x=side=='l'?OX-44:RR.b+16;return line(`M${X(h)} ${y}H${x}`,c)+dot(X(h),y,c)+t.map((q,i)=>T(x+(side=='l'?-3:3),y+3+(i-(t.length-1)/2)*8.5,q,{s:7.6,a:side=='l'?'end':'start',f:c,w:700})).join('')};
+const railTag=(k,r,t,c)=>line(`M${RL[k]} ${Y(r)}H${OX-14}`,c)+dot(RL[k],Y(r),c)+t.map((q,i)=>T(OX-17,Y(r)+3+(i-(t.length-1)/2)*8.5,q,{s:7.6,a:'end',f:c,w:700})).join('');
+const pins=(col,r0,names,use,side)=>names.map((n,i)=>`<circle cx="${COL[col]}" cy="${Y(r0+i)}" r="3" fill="#d4af37"/>`+T(COL[col]+(side=='l'?6:-6),Y(r0+i)+2.6,n,{s:7,a:side=='l'?'start':'end',f:use.includes(n+i)||use.includes(n)?'#ffeb3b':'#cfd8dc',w:use.includes(n)||use.includes(n+i)?700:400})).join('');
+const body=(c1,c2,r1,r2,fill,pad=6)=>`<rect x="${COL[c1]-pad}" y="${Y(r1)-6}" width="${COL[c2]-COL[c1]+2*pad}" height="${(r2-r1)*P+12}" rx="4" fill="${fill}"/>`;
+const fin=(id,s)=>{const e=document.getElementById(id);e.setAttribute('viewBox',`0 0 ${RR.b+104} ${Y(65)}`);e.innerHTML=s};
+const ESPL=['EN','VP','VN','D34','D35','D32','D33','D25','D26','D27','D14','D12','D13','GND','VIN'];
+const esp=use=>body('b','i',42.6,62.6,'#37474f',7)+`<rect x="${COL.d}" y="${Y(43)}" width="${COL.g-COL.d}" height="${P*9}" fill="#90a4ae"/>`+pins('b',46,ESPL,use,'l')+T((COL.e+COL.f)/2,Y(48),'ESP32',{s:13,a:'middle',w:700})+T((COL.e+COL.f)/2,Y(49.2),'antenna end up',{s:7.5,a:'middle'})+`<rect x="${COL.e-2}" y="${Y(61)}" width="${P*3.4}" height="${P*2.2}" fill="#cfd8dc"/>`+T((COL.e+COL.f)/2,Y(62.3),'USB',{s:8,a:'middle',w:700});
+
+// ---- board 1 ----
+const BL=['B12','B13','B14','B15','A8','A9','A10','A11','A12','A15','B3','B4','B5','B6','B7','B8','B9','5V','G','3V3'],
+      BR=['5V','G','3V3','B10','B2','B1','B0','A7','A6','A5','A4','A3','A2','A1','A0','R','C15','C14','C13','VB'];
+let s=board('3.3 V');
+s+=body('d','h',2.4,24.2,'#263238',5)+`<rect x="${COL.e+10}" y="${Y(1)}" width="${P*1.5}" height="${P*2.2}" fill="#cfd8dc"/>`+T((COL.e+COL.f)/2,Y(11.6),'STM32',{s:9,a:'middle',f:'#fff',w:700});
+s+=pins('d',3,BL,['B6','B7','G','3V3'],'l')+pins('h',3,BR,['5V','G','B1','B0','A3','A2'],'r')+T((COL.e+COL.f)/2,Y(25.4),'ST-Link pins here: keep rows 23–29 free',{s:7,a:'middle'});
+s+=body('e','i',31.6,35.4,'#1565c0',5)+pins('e',32,['VCC','GND','SCL','SDA'],['VCC','GND','SCL','SDA'],'l')+T(COL.g+4,Y(33.8),'BMP180',{s:9,a:'middle',f:'#fff',w:700});
+s+=body('e','i',39.6,47.4,'#1565c0',5)+pins('e',40,['VCC','GND','SCL','SDA','XDA','XCL','AD0','INT'],['VCC','GND','SCL','SDA'],'l')+T(COL.g+4,Y(44),'MPU-6050',{s:9,a:'middle',f:'#fff',w:700});
+s+=body('e','f',52,54,'#546e7a',5)+`<circle cx="${(COL.e+COL.f)/2}" cy="${Y(53)}" r="9" fill="#d32f2f"/>`+['e52','e54','f52','f54'].map(h=>`<circle cx="${X(h)}" cy="${YH(h)}" r="3" fill="#d4af37"/>`).join('')+T((COL.e+COL.f)/2,Y(56),'EMERGENCY',{s:8,a:'middle',w:700});
+s+=toRail('a22','r',C.red)+toRail('a21','b',C.gnd)+toRail('a32','r',C.red)+toRail('a33','b',C.gnd)+toRail('a40','r',C.red)+toRail('a41','b',C.gnd)+toRail('a52','b',C.gnd);
+s+=lane('a16','a34',OX-26,C.scl)+lane('a17','a35',OX-16,C.sda)+lane('b34','a42',OX-26,C.scl,1)+lane('b35','a43',OX-16,C.sda,1);
+s+=lane('j8','j54',RR.b+14,C.btn)+line(`M${X('j9')} ${YH('j9')}H${COL.j+20}V${YH('j4')}H${X('j4')}`,C.gnd)+dot(X('j9'),YH('j9'),C.gnd)+dot(X('j4'),YH('j4'),C.gnd);
+s+=tag('j3','r',['5 V from board 2','a60 (ESP32 VIN)'],C.five)+tag('j14','r',['A3 from board 2','a52 (ESP32 D33)'],C.rx)+tag('j15','r',['','','A2 to board 2','a51 (ESP32 D32)'],C.tx)+railTag('b',61,['GND to board 2','blue rail'],C.gnd);
+fin('b1',s);
+
+// ---- board 2 ----
+s=board('BATTERY')+esp(['D32','D33','D26','D27','GND','VIN']);
+s+=body('c','h',8,17,'#c62828',6)+`<rect x="${COL.d+22}" y="${Y(10.4)}" width="${COL.g-COL.d-24}" height="${P*6}" fill="#cfd8dc"/>`+pins('c',10,['ANT','VCC','RST','RXD','TXD','GND'],['VCC','RXD','TXD','GND'],'l')+pins('h',10,['','','','','',''],[],'r')+T((COL.e+COL.f)/2+6,Y(13.4),'SIM800L',{s:8.5,a:'middle',w:700});
+s+=toRail('a11','r',C.vbat)+toRail('a15','b',C.gnd)+toRail('a59','b',C.gnd);
+s+=`<rect x="${COL.b-5}" y="${Y(11.6)}" width="10" height="${P*2.8}" rx="3" fill="#0d47a1"/><rect x="${COL.b-5}" y="${Y(13.7)}" width="10" height="7" fill="#fff"/>`+dot(X('b11'),YH('b11'),C.vbat)+dot(X('b15'),YH('b15'),C.gnd);
+s+=lane('a13','a20',OX-16,C.rx)+lane('a14','a54',OX-36,C.tx)+lane('a26','a55',OX-26,C.rx);
+const res=(x,y,w,h,t,tx,ty)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#d7b98e" stroke="#6d4c41"/>`+T(tx,ty,t,{s:8.5,w:700});
+s+=line(`M${X('c20')} ${Y(20)}V${Y(26)}`,'#6d4c41')+res(COL.c-4,Y(21.5),8,P*3,'1 kΩ',COL.c+8,Y(23.3))+dot(X('c20'),Y(20),'#6d4c41')+dot(X('c26'),Y(26),'#6d4c41');
+s+=line(`M${X('b20')} ${Y(20)}L${X('b20')} ${Y(21.6)}H${RL.b}`,'#6d4c41')+res(COL.a-14,Y(21.6)-4,22,8,'10 kΩ',COL.a-15,Y(23.2))+dot(X('b20'),Y(20),'#6d4c41')+dot(RL.b,Y(21.6),'#6d4c41');
+s+=T(COL.b+10,Y(18.6),'1000 µF on b11–b15',{s:7.5,w:700,f:'#0d47a1'});
+s+=railTag('r',2,['TP4056 OUT+'],C.vbat)+railTag('b',4,['TP4056 OUT−'],C.gnd)+railTag('b',62,['GND to board 1','blue rail'],C.gnd);
+s+=tag('a51','l',['','from board 1 j15','(STM32 A2)',''].slice(1,3),C.tx)+tag('a52','l',['','','to board 1 j14','(STM32 A3)'],C.rx)+tag('a60','l',['5 V to board 1 j3','(STM32 5V)','',''],C.five);
+fin('b2',s);
+
+// ---- door ----
+s=board('unused')+esp(['D27','GND'])+toRail('a59','b',C.gnd);
+s+=`<rect x="${OX-104}" y="${Y(35)}" width="52" height="18" rx="3" fill="#eceff1" stroke="#444"/>`+T(OX-78,Y(35)+12,'contact',{s:8,a:'middle',w:700})+`<rect x="${OX-104}" y="${Y(33)}" width="52" height="16" rx="3" fill="#b0bec5" stroke="#444"/>`+T(OX-78,Y(33)+11,'magnet',{s:8,a:'middle',w:700});
+s+=line(`M${X('a55')} ${Y(55)}H${OX-90}V${Y(35)+18}`,C.btn)+dot(X('a55'),Y(55),C.btn)+line(`M${RL.b} ${Y(40)}H${OX-66}V${Y(35)+18}`,C.gnd)+dot(RL.b,Y(40),C.gnd);
+fin('b3',s);
+
+const tbl=(id,rows)=>document.getElementById(id).innerHTML='<tr><th>From</th><th>To</th></tr>'+rows.map(([c,a,b])=>`<tr><td><span class="sw" style="background:${c}"></span>${a}</td><td>${b}</td></tr>`).join('');
+tbl('t1',[[C.red,'a22 (STM32 3V3)','red rail'],[C.gnd,'a21 (STM32 G)','blue rail'],[C.red,'a32 (BMP180 VCC)','red rail'],[C.gnd,'a33 (BMP180 GND)','blue rail'],[C.red,'a40 (MPU VCC)','red rail'],[C.gnd,'a41 (MPU GND)','blue rail'],
+ [C.scl,'a16 (STM32 B6)','a34 (BMP180 SCL)'],[C.scl,'b34','a42 (MPU SCL)'],[C.sda,'a17 (STM32 B7)','a35 (BMP180 SDA)'],[C.sda,'b35','a43 (MPU SDA)'],
+ [C.btn,'j8 (STM32 B1)','j54 (button)'],[C.gnd,'a52 (button)','blue rail'],[C.gnd,'j9 (STM32 B0)','j4 (STM32 G)'],
+ [C.five,'j3 (STM32 5V)','board 2 a60 (ESP32 VIN)'],[C.rx,'j14 (STM32 A3)','board 2 a52 (ESP32 D33)'],[C.tx,'j15 (STM32 A2)','board 2 a51 (ESP32 D32)'],[C.gnd,'blue rail','board 2 blue rail']]);
+tbl('t2',[[C.vbat,'TP4056 OUT+','red rail'],[C.gnd,'TP4056 OUT−','blue rail'],[C.vbat,'a11 (SIM VCC)','red rail'],[C.gnd,'a15 (SIM GND)','blue rail'],['#0d47a1','1000 µF +','b11'],['#0d47a1','1000 µF − (stripe)','b15'],
+ [C.tx,'a14 (SIM TXD)','a54 (ESP32 D26)'],[C.rx,'a13 (SIM RXD)','a20'],['#6d4c41','10 kΩ: b20','blue rail'],['#6d4c41','1 kΩ: c20','c26'],[C.rx,'a26','a55 (ESP32 D27)'],
+ [C.gnd,'a59 (ESP32 GND)','blue rail'],[C.tx,'a51 (ESP32 D32)','board 1 j15 (STM32 A2)'],[C.rx,'a52 (ESP32 D33)','board 1 j14 (STM32 A3)'],[C.five,'a60 (ESP32 VIN)','board 1 j3 (STM32 5V)'],[C.gnd,'blue rail','board 1 blue rail']]);
+tbl('t3',[[C.btn,'Contact wire 1','a55 (ESP32 D27)'],[C.gnd,'Contact wire 2','blue rail'],[C.gnd,'a59 (ESP32 GND)','blue rail'],['#fff','Micro-USB','charger or power bank']]);
+
+// ---- schematic ----
+const bx=(x,y,w,h,t,sub='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#f5f7f8" stroke="#333" stroke-width="1.3"/>`+T(x+w/2,y+17,t,{s:13,a:'middle',w:700})+(sub?T(x+w/2,y+30,sub,{s:9.5,a:'middle',f:'#444'}):'');
+const pin=(x,y,t,a)=>T(x+(a=='l'?5:-5),y+3.5,t,{s:10,a:a=='l'?'start':'end'});
+const w=(d,c)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="2"/>`;
+let q=`<rect x="4" y="112" width="752" height="384" rx="8" fill="none" stroke="#999" stroke-dasharray="6 4"/>`+T(14,128,'MAIN UNIT',{s:11,w:700,f:'#555'});
+q+=bx(170,6,170,62,'Door unit, floor A','ESP32 + contact on D27')+bx(420,6,170,62,'Door unit, floor B','ESP32 + contact on D27');
+q+=`<path d="M255 68L410 165M505 68L460 165" stroke="#1565c0" stroke-width="2" stroke-dasharray="3 5" fill="none"/>`+T(505,102,'ESP-NOW radio, no wires',{s:10.5,f:'#1565c0',w:700});
+q+=bx(14,170,110,84,'BMP180')+bx(14,275,110,84,'MPU-6050')+bx(14,400,110,50,'Emergency','button')+bx(200,165,115,290,'STM32')+bx(395,165,125,290,'ESP32')+bx(620,165,122,150,'SIM800L')+bx(620,375,122,80,'18650 + TP4056');
+[['VCC',C.red,'3V3'],['GND',C.gnd,'G'],['SCL',C.scl,'B6'],['SDA',C.sda,'B7']].forEach(([n,c,m],i)=>{const y1=200+i*14,y2=305+i*14,xb=140+i*11,ys=215+i*22;q+=w(`M124 ${y1}H${xb}V${y2}H124M${xb} ${ys}H200`,c)+`<circle cx="${xb}" cy="${ys}" r="2.8" fill="${c}"/>`+pin(124,y1,n,'r')+pin(124,y2,n,'r')+pin(200,ys,m,'l')});
+q+=w('M124 425H200',C.btn)+pin(200,425,'B1','l')+T(69,467,'other leg to GND',{s:9.5,a:'middle'});
+[['5V','VIN',C.five,215],['A2','D32',C.tx,260],['A3','D33',C.rx,300],['G','GND',C.gnd,345]].forEach(([a,b,c,y])=>q+=w(`M315 ${y}H395`,c)+pin(315,y,a,'r')+pin(395,y,b,'l'));
+q+=T(355,255,'data →',{s:9,a:'middle'})+T(355,295,'← commands',{s:9,a:'middle'});
+q+=w('M520 215H620',C.tx)+pin(520,215,'D26','r')+pin(620,215,'TXD','l');
+q+=w('M520 250H620',C.rx)+pin(520,250,'D27','r')+pin(620,250,'RXD','l')+`<rect x="538" y="244" width="30" height="12" fill="#d7b98e" stroke="#6d4c41"/>`+T(553,240,'1 kΩ',{s:9.5,a:'middle'})+w('M590 250V345',C.gnd)+`<rect x="584" y="272" width="12" height="30" fill="#d7b98e" stroke="#6d4c41"/>`+T(580,291,'10 kΩ',{s:9.5,a:'end'})+`<circle cx="590" cy="250" r="2.8" fill="${C.rx}"/>`;
+q+=w('M520 345H650V315M650 345V375',C.gnd)+pin(520,345,'GND','r')+`<circle cx="590" cy="345" r="2.8"/><circle cx="650" cy="345" r="2.8"/>`+T(650,308,'GND',{s:10,a:'middle'})+T(650,409+2,'OUT−',{s:10,a:'middle'});
+q+=w('M715 315V375',C.vbat)+T(715,308,'VCC',{s:10,a:'middle'})+T(715,411,'OUT+',{s:10,a:'middle'});
+q+=w('M650 345H676',C.gnd)+w('M688 345H715',C.vbat)+`<path d="M677 335V355M687 335V355" stroke="#0d47a1" stroke-width="3"/>`+T(682,331,'1000 µF',{s:9,a:'middle'});
+q+=T(457,425,'USB 5 V supply in',{s:10,a:'middle',f:C.five,w:700})+T(457,440,'Wi-Fi: cloud + dashboard',{s:9.5,a:'middle'})+T(681,440,'3.7–4.2 V, 2 A bursts',{s:9.5,a:'middle'});
+q+=T(257,480,'STM32 3V3 feeds only the two sensors',{s:10,a:'middle',f:C.red});
+document.getElementById('sys').innerHTML=q;
+</script></body></html>
