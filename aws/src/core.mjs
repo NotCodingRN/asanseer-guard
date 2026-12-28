@@ -152,18 +152,31 @@ export function facts({ now, online, state: s, m, events, today }) {
 }
 
 const PUSH_HOSTS = /(^fcm\.googleapis\.com|\.push\.apple\.com|\.push\.services\.mozilla\.com|\.notify\.windows\.com)$/;
+const MAX_DEVICES = 10;
 const strip = x => { if (!x) return null; const { pk, ttl, ...r } = x; return r; };
 const person = u => ({ id: u.id, name: u.name, phone: u.phone });
 
-export async function api({ method, path, query = {}, auth = '', body }, { db, publish, ask, sessionKey, vapidPublic, now = Date.now() / 1000 }) {
+// Counts the try before the password is checked, so parallel guesses cannot slip through. One address gets 10 tries per
+// 10 minutes and stops there, so it cannot lock the real owner out; 100 per account stops guessing from many addresses.
+async function mayTry(db, id, ip, now) {
+  const slot = Math.floor(now / 600), ttl = Math.floor(now) + 1200;
+  for (const [sk, max] of [[`fail#${id}#${slot}#${ip}`, 10], [`fail#${id}#${slot}`, 100]]) {
+    const { n } = await db.add(sk, { n: 1 });
+    if (n === 1) await db.set(sk, { ttl });
+    if (n > max) return false;
+  }
+  return true;
+}
+
+export async function api({ method, path, query = {}, auth = '', ip = '', body }, { db, publish, ask, sessionKey, vapidPublic, now = Date.now() / 1000 }) {
   const json = (status, data) => ({ status, type: 'application/json', body: JSON.stringify(data) });
   if (method === 'POST' && path === '/api/login') {
     const id = body?.id, pw = body?.password;
     if (!ACCOUNTS.includes(id) || typeof pw !== 'string' || pw.length > 100) return json(401, { error: 'Wrong password' });
-    const [u, f] = await Promise.all([db.get(`user#${id}`), db.get(`fail#${id}`)]), recent = f && now - f.at < 600 ? f.n : 0;
-    if (recent >= 10) return json(429, { error: 'Too many tries. Wait 10 minutes.' });
-    if (!u || !same(hash(pw, u.salt), u.hash)) { await db.put({ sk: `fail#${id}`, n: recent + 1, at: Math.floor(now) }); return json(401, { error: 'Wrong password' }); }
-    if (f) await db.del(`fail#${id}`);
+    if (!await mayTry(db, id, ip, now)) return json(429, { error: 'Too many tries. Wait 10 minutes.' });
+    const u = await db.get(`user#${id}`);
+    if (!u || !same(hash(pw, u.salt), u.hash)) return json(401, { error: 'Wrong password' });
+    await db.del(`fail#${id}#${Math.floor(now / 600)}#${ip}`);
     return json(200, { token: token(u, sessionKey, now) });
   }
   const me = await whoIs(auth, { db, sessionKey, now });
@@ -195,8 +208,7 @@ export async function api({ method, path, query = {}, auth = '', body }, { db, p
       if (DANGER.test(text)) return json(200, { reply: HELP[+arabic(text)] });   // before the daily limit
       const before = (Array.isArray(body.before) ? body.before : []).slice(-3).filter(p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === 'string' && x.trim() && x.length <= 1000));
       const { day } = localDay(now), sk = `chat#${me.id}#${day}`;
-      await db.add(sk, { n: 1 });
-      if ((await db.get(sk)).n > CHAT_LIMIT) return json(429, { error: 'That is all for today. Ask me again tomorrow!' });
+      if ((await db.add(sk, { n: 1 })).n > CHAT_LIMIT) return json(429, { error: 'That is all for today. Ask me again tomorrow!' });
       const [state, model, evts, today] = await Promise.all([db.get('state'), db.get('model'), events(undefined, 6), db.get(`day#${day}`)]);
       const system = chatPrompt(facts({ now, online: !!state && now - state.at < 45, state, m: model?.m, events: evts, today }), text);
       try { return json(200, { reply: await ask(system, [...before.flat(), text]) }); }
@@ -217,7 +229,9 @@ export async function api({ method, path, query = {}, auth = '', body }, { db, p
       const ep = body?.endpoint;
       let host = ''; try { const u = new URL(ep); if (u.protocol === 'https:') host = u.hostname; } catch { /* refused below */ }
       if (!PUSH_HOSTS.test(host) || ep.length > 1000) return json(400, { error: 'Bad subscription' });
-      await db.put({ sk: `sub#${createHash('sha256').update(ep).digest('hex')}`, endpoint: ep, id: me.id, floor, admin });
+      await db.put({ sk: `sub#${createHash('sha256').update(ep).digest('hex')}`, endpoint: ep, id: me.id, floor, admin, at: now });
+      const mine = (await db.query('sub#')).filter(x => x.id === me.id).sort((a, b) => (b.at || 0) - (a.at || 0));
+      for (const x of mine.slice(MAX_DEVICES)) await db.del(x.sk);   // newest 10 phones per account, so nobody can clog the alerts
       return json(200, { ok: true });
     }
     case 'POST /api/unsub':
@@ -228,7 +242,7 @@ export async function api({ method, path, query = {}, auth = '', body }, { db, p
       if (!u) return json(403, { error: 'Admins only' });
       if (!name || name.length > 40) return json(400, { error: 'Enter a name, up to 40 characters' });
       if (phone === null) return json(400, { error: 'That phone number does not look right, e.g. 01012345678' });
-      await db.put({ ...u, name, phone });
+      await db.set(u.sk, { name, phone });                   // only these fields, so it cannot undo a password change
       await sendNumbers(db, publish);
       return json(200, person({ ...u, name, phone }));
     }
@@ -237,9 +251,10 @@ export async function api({ method, path, query = {}, auth = '', body }, { db, p
       if (!u) return json(403, { error: 'Admins only' });
       if (typeof pw !== 'string' || pw.length < 8 || pw.length > 100) return json(400, { error: 'Use at least 8 characters' });
       const own = u.id === me.id;
+      if (own && !await mayTry(db, u.id, ip, now)) return json(429, { error: 'Too many tries. Wait 10 minutes.' });
       if (own && !same(hash(String(body.current ?? '').slice(0, 100), u.salt), u.hash)) return json(400, { error: 'Your current password is wrong' });
       const next = withPassword(u, pw);
-      await db.put(next);
+      if (!await db.set(u.sk, { salt: next.salt, hash: next.hash, ver: next.ver }, u.ver)) return json(409, { error: 'The password was just changed somewhere else. Sign in again.' });
       if (!own) for (const x of await db.query('sub#')) if (x.id === u.id) await db.del(x.sk);   // the old resident stops getting alerts
       return json(200, own ? { token: token(next, sessionKey, now) } : { ok: true });
     }

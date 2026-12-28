@@ -7,7 +7,8 @@ import { api, ingest, withPassword } from './src/core.mjs';
 export function memoryDb() {
   const m = new Map(), copy = x => x && structuredClone(x);
   return { get: async k => copy(m.get(k)), put: async i => { if ('pk' in i) throw Error('pk is the table key'); m.set(i.sk, copy(i)); }, del: async k => { m.delete(k); },
-    add: async (sk, inc) => { const x = m.get(sk) || { sk }; for (const k in inc) x[k] = (x[k] || 0) + inc[k]; m.set(sk, x); },
+    add: async (sk, inc) => { const x = m.get(sk) || { sk }; for (const k in inc) x[k] = (x[k] || 0) + inc[k]; m.set(sk, x); return copy(x); },
+    set: async (sk, f, ver) => { const x = m.get(sk) || { sk }; if (ver !== undefined && x.ver !== ver) return false; m.set(sk, { ...x, ...f }); return true; },
     query: async (p, { from = p, limit = Infinity, desc } = {}) => { const r = [...m.values()].filter(x => x.sk >= from && x.sk <= p + '~').sort((a, b) => (a.sk < b.sk ? -1 : 1)); return (desc ? r.reverse() : r).slice(0, limit).map(copy); } };
 }
 

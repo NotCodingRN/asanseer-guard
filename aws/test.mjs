@@ -7,7 +7,7 @@ import { memoryDb } from './dev.mjs';
 const NOW = 1798480000, json = r => JSON.parse(r.body);
 async function setup() {
   const db = memoryDb(), sent = [], cmds = [], asked = [], publish = async c => cmds.push(c), tokens = {};
-  const raw = (method, path, o = {}) => api({ method, path, auth: 'Bearer ' + (o.token ?? tokens[o.as ?? 'admin']), query: o.query, body: o.body }, { db, now: o.now ?? NOW, sessionKey: 'k', publish, vapidPublic: 'v', ask: async (sys, turns) => { asked.push({ sys, turns }); if (turns.at(-1) === 'fail') throw Error('x'); return 'hi'; } });
+  const raw = (method, path, o = {}) => api({ method, path, auth: 'Bearer ' + (o.token ?? tokens[o.as ?? 'admin']), query: o.query, ip: o.ip, body: o.body }, { db, now: o.now ?? NOW, sessionKey: 'k', publish, vapidPublic: 'v', ask: async (sys, turns) => { asked.push({ sys, turns }); if (turns.at(-1) === 'fail') throw Error('x'); return 'hi'; } });
   for (const id of ['admin', '0', '1']) { await db.put(withPassword({ sk: `user#${id}`, id, name: 'n' + id, phone: '' }, 'pass-' + id)); tokens[id] = json(await raw('POST', '/api/login', { token: '', body: { id, password: 'pass-' + id } })).token; }
   return { db, sent, cmds, asked, tokens, call: raw, ctx: { db, publish, now: NOW, notify: async e => sent.push(e.e) } };
 }
@@ -127,4 +127,31 @@ test('chat: somebody in trouble gets the fixed answer, also over the limit, and 
   assert.equal(s.asked.length, 0);
   for (const text of ['إنت فين دلوقتي؟', 'محتاج صيانة؟', 'Is any door open?', 'What happened today?']) assert.equal((await s.call('POST', '/api/chat', { as: '1', body: { text } })).status, 200);
   assert.equal(s.asked.length, 4);
+});
+test('parallel guesses are all counted, and one address cannot lock the owner out', async () => {
+  const s = await setup(), login = (password, ip) => s.call('POST', '/api/login', { token: '', ip, body: { id: '0', password } });
+  const r = await Promise.all(Array.from({ length: 50 }, () => login('wrong', 'bad')));
+  assert.equal(r.filter(x => x.status === 401).length, 10); assert.equal(r.filter(x => x.status === 429).length, 40);
+  assert.equal((await login('pass-0', 'bad')).status, 429); assert.equal((await login('pass-0', 'home')).status, 200);
+  const many = await Promise.all(Array.from({ length: 200 }, (_, i) => login('wrong', 'bot' + i)));
+  assert(many.filter(x => x.status === 401).length <= 100);
+});
+test('guessing the current password is limited too', async () => {
+  const s = await setup(), r = await Promise.all(Array.from({ length: 30 }, () => s.call('POST', '/api/password', { as: '1', body: { current: 'wrong', password: 'whatever12' } })));
+  assert.equal(r.filter(x => x.status === 400).length, 10); assert.equal(r.filter(x => x.status === 429).length, 20);
+});
+test('saving a profile during a password reset does not bring the old password back', async () => {
+  const s = await setup(), get = s.db.get; let once = true;
+  s.db.get = async k => { const u = await get(k); if (k === 'user#1' && once && ++reads === 2) { once = false; await s.call('POST', '/api/password', { body: { id: '1', password: 'newtenant1' } }); } return u; };
+  let reads = 0;                                             // 1 = the sign-in check, 2 = the profile being edited
+  await s.call('POST', '/api/profile', { as: '1', body: { name: 'Old', phone: '' } }); s.db.get = get;
+  assert.equal(once, false); assert.equal((await get('user#1')).name, 'Old');
+  assert.equal((await s.call('GET', '/api/state', { as: '1' })).status, 401);
+  assert.equal((await s.call('POST', '/api/login', { token: '', body: { id: '1', password: 'newtenant1' } })).status, 200);
+});
+test('an account keeps its 10 newest phones for alerts and cannot push others out', async () => {
+  const s = await setup(), sub = (as, i) => s.call('POST', '/api/sub', { as, now: NOW + i, body: { endpoint: 'https://fcm.googleapis.com/' + as + i } });
+  await sub('1', 0); for (let i = 0; i < 25; i++) await sub('0', i);
+  const all = await s.db.query('sub#'); assert.equal(all.filter(x => x.id === '1').length, 1);
+  assert.deepEqual(all.filter(x => x.id === '0').map(x => x.at - NOW).sort((a, b) => a - b), [15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
 });

@@ -25,10 +25,19 @@ const db = {
   get: async sk => (await ddb.send(new GetCommand(key(sk)))).Item,
   put: item => ddb.send(new PutCommand({ TableName: TABLE, Item: { ...item, pk: SITE } })),
   del: sk => ddb.send(new DeleteCommand(key(sk))),
-  add: (sk, inc) => {
+  add: async (sk, inc) => {                                  // returns the new values
     const k = Object.keys(inc);
-    return ddb.send(new UpdateCommand({ ...key(sk), UpdateExpression: 'ADD ' + k.map((_, i) => `#${i} :${i}`).join(', '),
-      ExpressionAttributeNames: Object.fromEntries(k.map((x, i) => [`#${i}`, x])), ExpressionAttributeValues: Object.fromEntries(k.map((x, i) => [`:${i}`, inc[x]])) }));
+    return (await ddb.send(new UpdateCommand({ ...key(sk), ReturnValues: 'ALL_NEW', UpdateExpression: 'ADD ' + k.map((_, i) => `#${i} :${i}`).join(', '),
+      ExpressionAttributeNames: Object.fromEntries(k.map((x, i) => [`#${i}`, x])), ExpressionAttributeValues: Object.fromEntries(k.map((x, i) => [`:${i}`, inc[x]])) }))).Attributes;
+  },
+  set: async (sk, fields, ver) => {                          // with ver: only if nobody changed it meanwhile
+    const k = Object.keys(fields), names = Object.fromEntries(k.map((x, i) => [`#${i}`, x])), values = Object.fromEntries(k.map((x, i) => [`:${i}`, fields[x]]));
+    if (ver !== undefined) { names['#v'] = 'ver'; values[':v'] = ver; }
+    try {
+      await ddb.send(new UpdateCommand({ ...key(sk), UpdateExpression: 'SET ' + k.map((_, i) => `#${i} = :${i}`).join(', '), ConditionExpression: ver === undefined ? undefined : '#v = :v',
+        ExpressionAttributeNames: names, ExpressionAttributeValues: values }));
+      return true;
+    } catch (e) { if (e.name === 'ConditionalCheckFailedException') return false; throw e; }
   },
   async query(prefix, { from = prefix, limit, desc = false } = {}) {
     const items = []; let start;
@@ -75,7 +84,7 @@ export async function handler(event) {
   }
   let body;
   if (event.body) try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body); } catch { return { statusCode: 400, body: 'Bad JSON' }; }
-  const r = await api({ method, path, query: event.queryStringParameters, auth: event.headers?.authorization, body },
+  const r = await api({ method, path, query: event.queryStringParameters, auth: event.headers?.authorization, ip: event.requestContext.http.sourceIp, body },
     { db, sessionKey: SESSION_KEY, vapidPublic: VAPID_PUBLIC, publish, ask });
   return { statusCode: r.status, headers: { ...HEADERS, 'content-type': r.type }, body: r.body };
 }
