@@ -1,4 +1,12 @@
-esp32_gateway/secrets.h
+secrets.h
+aws_certs.h
+aws/.secrets.json
+aws/build/
 build/
 *.bin
 *.elf
+*.zip
+android/.signing/
+.gradle/
+*.apk
+*.p12

@@ -20,13 +20,13 @@ svg { width: 100%; height: auto; display: block; } svg text { font-family: Arial
 <svg id="sys" viewBox="0 0 760 500"></svg>
 <div class="warn"><b>Four power rules</b>
 <ol>
-<li>Board 1's red rail is <b>3.3 V</b>. Board 2's red rail is <b>battery (3.7–4.2 V)</b>. Never join the two red rails.</li>
+<li>Board 1's red rail is <b>3.3 V</b>. Board 2's red rail is <b>the SIM800L's own battery (3.7–4.4 V)</b>. Never join the two red rails.</li>
 <li>All the blue (GND) rails on the main unit must be joined.</li>
 <li>The SIM800L gets power only from the battery rail, never from the ESP32 or the STM32.</li>
 <li>When the STM32 gets 5 V from the ESP32, take the <b>3.3 V wire off the ST-Link</b>. Leave only DIO, SCK and GND. Don't plug in the STM32's own USB either.</li>
 </ol></div>
 <h3>Parts</h3>
-<table><tr><th>Main unit</th><th>Each door unit (make 2)</th></tr><tr><td>ESP32, STM32 Black Pill, BMP180, MPU-6050, SIM800L with antenna and SIM, push button, 1 kΩ, 10 kΩ, 1000 µF (6.3 V or more), 18650 with holder, TP4056 with protection, 2 full-size breadboards, micro-USB supply for the ESP32</td><td>ESP32, magnetic door contact, small breadboard, micro-USB supply (charger or power bank)</td></tr></table>
+<table><tr><th>Main unit</th><th>Each door unit (make 2)</th></tr><tr><td>ESP32, STM32 Black Pill, BMP180, MPU-6050, SIM800L with antenna and SIM, push button, 1 kΩ, 10 kΩ, SIM800L battery (3 × AA in series or a 3.7 V phone battery, measured below 4.4 V), 1000 µF capacitor if you have one, 2 full-size breadboards, micro-USB supply for the ESP32</td><td>ESP32, magnetic door contact, small breadboard, micro-USB supply (charger or power bank)</td></tr></table>
 </section>
 
 <section><h2>Main unit, board 1: STM32, sensors, emergency button</h2>
@@ -47,9 +47,10 @@ svg { width: 100%; height: auto; display: block; } svg text { font-family: Arial
 <table id="t2"></table>
 <p><b>Red rail = battery, for the SIM800L only.</b></p>
 <ul><li>SIM800L: left pins in column <b>c</b>, antenna hole at row 10. The right-side pins stay empty.</li>
-<li>Capacitor: long leg (+) in b11, striped side (−) in b15.</li>
+<li>Capacitor (skip it if you don't have one): long leg (+) in b11, striped side (−) in b15.</li>
 <li>Put the SIM card in before you push the module into the breadboard (the slot is underneath), and attach the antenna before powering it.</li>
-<li>Charge the 18650 first, then unplug the TP4056's USB while testing.</li></ul>
+<li>Battery: 3 slightly used AAs in series, or a 3.7 V phone battery. Measure it first: <b>below 4.4 V</b>. Brand-new AAs are too high.</li>
+<li>No battery yet? Leave out a11 → red rail and a26 → a55. Everything else still works.</li></ul>
 </div></div></section>
 
 <section><h2>Door unit (build two the same)</h2>
@@ -63,8 +64,8 @@ svg { width: 100%; height: auto; display: block; } svg text { font-family: Arial
 <ol><li>Everything unplugged: with a multimeter on beep mode, check red to blue on each board. A steady beep means a short. (A quick beep from the capacitor is normal.)</li>
 <li>Check that Board 1 red and Board 2 red do <b>not</b> beep together.</li>
 <li>Check that all blue rails <b>do</b> beep together.</li>
-<li>Plug in the ESP32's USB, with no battery yet. Board 1's red rail should read about 3.3 V.</li>
-<li>Now add the battery. Board 2's red rail should read 3.7–4.2 V.</li>
+<li>Take out the a26–a55 wire and leave the battery off. Plug in the ESP32's USB. Board 1's red rail should read about 3.3 V. Unplug it.</li>
+<li>Connect the battery. Board 2's red rail should read 3.7–4.4 V. Put a26–a55 back, then plug in the ESP32's USB.</li>
 <li>If anything gets hot, unplug it straight away.</li></ol>
 </div></div></section>
 
@@ -122,7 +123,7 @@ const res=(x,y,w,h,t,tx,ty)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}"
 s+=line(`M${X('c20')} ${Y(20)}V${Y(26)}`,'#6d4c41')+res(COL.c-4,Y(21.5),8,P*3,'1 kΩ',COL.c+8,Y(23.3))+dot(X('c20'),Y(20),'#6d4c41')+dot(X('c26'),Y(26),'#6d4c41');
 s+=line(`M${X('b20')} ${Y(20)}L${X('b20')} ${Y(21.6)}H${RL.b}`,'#6d4c41')+res(COL.a-14,Y(21.6)-4,22,8,'10 kΩ',COL.a-15,Y(23.2))+dot(X('b20'),Y(20),'#6d4c41')+dot(RL.b,Y(21.6),'#6d4c41');
 s+=T(COL.b+10,Y(18.6),'1000 µF on b11–b15',{s:7.5,w:700,f:'#0d47a1'});
-s+=railTag('r',2,['TP4056 OUT+'],C.vbat)+railTag('b',4,['TP4056 OUT−'],C.gnd)+railTag('b',62,['GND to board 1','blue rail'],C.gnd);
+s+=railTag('r',2,['SIM battery +'],C.vbat)+railTag('b',4,['SIM battery −'],C.gnd)+railTag('b',62,['GND to board 1','blue rail'],C.gnd);
 s+=tag('a51','l',['','from board 1 j15','(STM32 A2)',''].slice(1,3),C.tx)+tag('a52','l',['','','to board 1 j14','(STM32 A3)'],C.rx)+tag('a60','l',['5 V to board 1 j3','(STM32 5V)','',''],C.five);
 fin('b2',s);
 
@@ -137,7 +138,7 @@ tbl('t1',[[C.red,'a22 (STM32 3V3)','red rail'],[C.gnd,'a21 (STM32 G)','blue rail
  [C.scl,'a16 (STM32 B6)','a34 (BMP180 SCL)'],[C.scl,'b34','a42 (MPU SCL)'],[C.sda,'a17 (STM32 B7)','a35 (BMP180 SDA)'],[C.sda,'b35','a43 (MPU SDA)'],
  [C.btn,'j8 (STM32 B1)','j54 (button)'],[C.gnd,'a52 (button)','blue rail'],[C.gnd,'j9 (STM32 B0)','j4 (STM32 G)'],
  [C.five,'j3 (STM32 5V)','board 2 a60 (ESP32 VIN)'],[C.rx,'j14 (STM32 A3)','board 2 a52 (ESP32 D33)'],[C.tx,'j15 (STM32 A2)','board 2 a51 (ESP32 D32)'],[C.gnd,'blue rail','board 2 blue rail']]);
-tbl('t2',[[C.vbat,'TP4056 OUT+','red rail'],[C.gnd,'TP4056 OUT−','blue rail'],[C.vbat,'a11 (SIM VCC)','red rail'],[C.gnd,'a15 (SIM GND)','blue rail'],['#0d47a1','1000 µF +','b11'],['#0d47a1','1000 µF − (stripe)','b15'],
+tbl('t2',[[C.vbat,'SIM battery +','red rail (connect last)'],[C.gnd,'SIM battery −','blue rail'],[C.vbat,'a11 (SIM VCC)','red rail'],[C.gnd,'a15 (SIM GND)','blue rail'],['#0d47a1','1000 µF +','b11'],['#0d47a1','1000 µF − (stripe)','b15'],
  [C.tx,'a14 (SIM TXD)','a54 (ESP32 D26)'],[C.rx,'a13 (SIM RXD)','a20'],['#6d4c41','10 kΩ: b20','blue rail'],['#6d4c41','1 kΩ: c20','c26'],[C.rx,'a26','a55 (ESP32 D27)'],
  [C.gnd,'a59 (ESP32 GND)','blue rail'],[C.tx,'a51 (ESP32 D32)','board 1 j15 (STM32 A2)'],[C.rx,'a52 (ESP32 D33)','board 1 j14 (STM32 A3)'],[C.five,'a60 (ESP32 VIN)','board 1 j3 (STM32 5V)'],[C.gnd,'blue rail','board 1 blue rail']]);
 tbl('t3',[[C.btn,'Contact wire 1','a55 (ESP32 D27)'],[C.gnd,'Contact wire 2','blue rail'],[C.gnd,'a59 (ESP32 GND)','blue rail'],['#fff','Micro-USB','charger or power bank']]);
@@ -149,17 +150,17 @@ const w=(d,c)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="2"/>`;
 let q=`<rect x="4" y="112" width="752" height="384" rx="8" fill="none" stroke="#999" stroke-dasharray="6 4"/>`+T(14,128,'MAIN UNIT',{s:11,w:700,f:'#555'});
 q+=bx(170,6,170,62,'Door unit, floor A','ESP32 + contact on D27')+bx(420,6,170,62,'Door unit, floor B','ESP32 + contact on D27');
 q+=`<path d="M255 68L410 165M505 68L460 165" stroke="#1565c0" stroke-width="2" stroke-dasharray="3 5" fill="none"/>`+T(505,102,'ESP-NOW radio, no wires',{s:10.5,f:'#1565c0',w:700});
-q+=bx(14,170,110,84,'BMP180')+bx(14,275,110,84,'MPU-6050')+bx(14,400,110,50,'Emergency','button')+bx(200,165,115,290,'STM32')+bx(395,165,125,290,'ESP32')+bx(620,165,122,150,'SIM800L')+bx(620,375,122,80,'18650 + TP4056');
+q+=bx(14,170,110,84,'BMP180')+bx(14,275,110,84,'MPU-6050')+bx(14,400,110,50,'Emergency','button')+bx(200,165,115,290,'STM32')+bx(395,165,125,290,'ESP32')+bx(620,165,122,150,'SIM800L')+bx(620,375,122,80,'SIM battery');
 [['VCC',C.red,'3V3'],['GND',C.gnd,'G'],['SCL',C.scl,'B6'],['SDA',C.sda,'B7']].forEach(([n,c,m],i)=>{const y1=200+i*14,y2=305+i*14,xb=140+i*11,ys=215+i*22;q+=w(`M124 ${y1}H${xb}V${y2}H124M${xb} ${ys}H200`,c)+`<circle cx="${xb}" cy="${ys}" r="2.8" fill="${c}"/>`+pin(124,y1,n,'r')+pin(124,y2,n,'r')+pin(200,ys,m,'l')});
 q+=w('M124 425H200',C.btn)+pin(200,425,'B1','l')+T(69,467,'other leg to GND',{s:9.5,a:'middle'});
 [['5V','VIN',C.five,215],['A2','D32',C.tx,260],['A3','D33',C.rx,300],['G','GND',C.gnd,345]].forEach(([a,b,c,y])=>q+=w(`M315 ${y}H395`,c)+pin(315,y,a,'r')+pin(395,y,b,'l'));
 q+=T(355,255,'data →',{s:9,a:'middle'})+T(355,295,'← commands',{s:9,a:'middle'});
 q+=w('M520 215H620',C.tx)+pin(520,215,'D26','r')+pin(620,215,'TXD','l');
 q+=w('M520 250H620',C.rx)+pin(520,250,'D27','r')+pin(620,250,'RXD','l')+`<rect x="538" y="244" width="30" height="12" fill="#d7b98e" stroke="#6d4c41"/>`+T(553,240,'1 kΩ',{s:9.5,a:'middle'})+w('M590 250V345',C.gnd)+`<rect x="584" y="272" width="12" height="30" fill="#d7b98e" stroke="#6d4c41"/>`+T(580,291,'10 kΩ',{s:9.5,a:'end'})+`<circle cx="590" cy="250" r="2.8" fill="${C.rx}"/>`;
-q+=w('M520 345H650V315M650 345V375',C.gnd)+pin(520,345,'GND','r')+`<circle cx="590" cy="345" r="2.8"/><circle cx="650" cy="345" r="2.8"/>`+T(650,308,'GND',{s:10,a:'middle'})+T(650,409+2,'OUT−',{s:10,a:'middle'});
-q+=w('M715 315V375',C.vbat)+T(715,308,'VCC',{s:10,a:'middle'})+T(715,411,'OUT+',{s:10,a:'middle'});
+q+=w('M520 345H650V315M650 345V375',C.gnd)+pin(520,345,'GND','r')+`<circle cx="590" cy="345" r="2.8"/><circle cx="650" cy="345" r="2.8"/>`+T(650,308,'GND',{s:10,a:'middle'})+T(650,409+2,'−',{s:10,a:'middle'});
+q+=w('M715 315V375',C.vbat)+T(715,308,'VCC',{s:10,a:'middle'})+T(715,411,'+',{s:10,a:'middle'});
 q+=w('M650 345H676',C.gnd)+w('M688 345H715',C.vbat)+`<path d="M677 335V355M687 335V355" stroke="#0d47a1" stroke-width="3"/>`+T(682,331,'1000 µF',{s:9,a:'middle'});
-q+=T(457,425,'USB 5 V supply in',{s:10,a:'middle',f:C.five,w:700})+T(457,440,'Wi-Fi: cloud + dashboard',{s:9.5,a:'middle'})+T(681,440,'3.7–4.2 V, 2 A bursts',{s:9.5,a:'middle'});
+q+=T(457,425,'USB 5 V supply in',{s:10,a:'middle',f:C.five,w:700})+T(457,440,'Wi-Fi: cloud + dashboard',{s:9.5,a:'middle'})+T(681,440,'3.7–4.4 V, 2 A bursts',{s:9.5,a:'middle'});
 q+=T(257,480,'STM32 3V3 feeds only the two sensors',{s:10,a:'middle',f:C.red});
 document.getElementById('sys').innerHTML=q;
 </script></body></html>

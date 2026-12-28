@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Asanseer Guard - IoT Core, one Lambda, one DynamoDB table and an HTTP API that also serves the phone app.
+Parameters:
+  Site: { Type: String, AllowedPattern: '[a-z0-9-]{3,40}' }
+  IotEndpoint: { Type: String }
+  SessionKey: { Type: String, NoEcho: true, MinLength: 40 }
+  VapidPublic: { Type: String }
+  VapidPrivate: { Type: String, NoEcho: true }
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: pk, AttributeType: S }, { AttributeName: sk, AttributeType: S }]
+      KeySchema: [{ AttributeName: pk, KeyType: HASH }, { AttributeName: sk, KeyType: RANGE }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: '2012-10-17', Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }] }
+      Policies:
+        - PolicyName: app
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query], Resource: !GetAtt Table.Arn }
+              - { Effect: Allow, Action: iot:Publish, Resource: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/asg/${Site}/cmd' }
+              - Effect: Allow                              # the chat: this one model only, through its EU profile
+                Action: bedrock:InvokeModel
+                Resource: [!Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/eu.amazon.nova-2-lite-v1:0', !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0']
+              - { Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Logs.Arn }
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub '/aws/lambda/${AWS::StackName}', RetentionInDays: 14 }
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Role: !GetAtt Role.Arn
+      MemorySize: 256
+      Timeout: 20
+      Code: { ZipFile: "exports.handler = async () => ({ statusCode: 503, body: 'deploying' })" }   # deploy.mjs uploads the real code
+      Environment:
+        Variables: { TABLE: !Ref Table, SITE: !Ref Site, IOT_ENDPOINT: !Ref IotEndpoint, SESSION_KEY: !Ref SessionKey, VAPID_PUBLIC: !Ref VapidPublic, VAPID_PRIVATE: !Ref VapidPrivate }
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: { Name: !Ref AWS::StackName, ProtocolType: HTTP }
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: { ApiId: !Ref Api, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt Function.Arn, PayloadFormatVersion: '2.0' }
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref Api, RouteKey: $default, Target: !Sub 'integrations/${Integration}' }
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties: { ApiId: !Ref Api, StageName: $default, AutoDeploy: true, DefaultRouteSettings: { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40 } }
+  ApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties: { FunctionName: !Ref Function, Action: lambda:InvokeFunction, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*' }
+  Rule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      TopicRulePayload:
+        Sql: !Sub "SELECT * FROM 'asg/${Site}/up'"
+        AwsIotSqlVersion: '2016-03-23'
+        RuleDisabled: false
+        Actions: [{ Lambda: { FunctionArn: !GetAtt Function.Arn } }]
+  RulePermission:
+    Type: AWS::Lambda::Permission
+    Properties: { FunctionName: !Ref Function, Action: lambda:InvokeFunction, Principal: iot.amazonaws.com, SourceArn: !GetAtt Rule.Arn, SourceAccount: !Ref AWS::AccountId }
+  Thing:
+    Type: AWS::IoT::Thing
+    Properties: { ThingName: !Ref Site }
+  DevicePolicy:
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Action: iot:Connect, Resource: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:client/${Site}' }
+          - { Effect: Allow, Action: iot:Publish, Resource: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/asg/${Site}/up' }
+          - { Effect: Allow, Action: iot:Subscribe, Resource: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/asg/${Site}/cmd' }
+          - { Effect: Allow, Action: iot:Receive, Resource: !Sub 'arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/asg/${Site}/cmd' }
+Outputs:
+  Table: { Value: !Ref Table }
+  Url: { Value: !GetAtt Api.ApiEndpoint }
+  Policy: { Value: !Ref DevicePolicy }

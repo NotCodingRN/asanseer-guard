@@ -1,0 +1,25 @@
+// The Android app opens the AWS app full screen as a Trusted Web Activity, so app changes need no new APK.
+plugins { id 'com.android.application' version '8.13.0' }
+def host = 'tay2fa4yu0.execute-api.eu-central-1.amazonaws.com'   // Url printed by aws/deploy.mjs
+android {
+    namespace 'com.asanseer.guard'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.asanseer.guard'            // also in aws/src/app/assetlinks.json
+        minSdk 23
+        targetSdk 35
+        versionCode((System.getenv('BUILD_NUMBER') ?: '1').toInteger())
+        versionName "1.0.${versionCode}"
+        manifestPlaceholders = [host: host]
+        resValue 'string', 'asset_statements', "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"https://${host}\\\"}}]"
+    }
+    signingConfigs { release {
+        storeFile file(System.getenv('KEYSTORE') ?: '../.signing/release.p12')
+        storeType 'pkcs12'
+        storePassword System.getenv('KEYSTORE_PASSWORD')
+        keyAlias 'asanseer'
+        keyPassword System.getenv('KEYSTORE_PASSWORD')
+    } }
+    buildTypes { release { signingConfig signingConfigs.release } }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }

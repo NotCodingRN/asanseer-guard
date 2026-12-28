@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asanseer Guard</title>
+<meta name="theme-color" content="#0c1016">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+  :root { --bg:#0c1016; --card:#151c25; --line:#2a3442; --text:#eef1f4; --muted:#95a1b2; --amber:#ffb020; --red:#ff6b60; --green:#38d996; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, "Segoe UI", Tahoma, sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:16px; margin:0 0 8px; }
+  section { display:grid; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .muted { color:var(--muted); font-size:14px; } .ok { color:var(--green); } .bad { color:var(--red); }
+  .pill { font-size:13px; padding:3px 11px; border:1px solid currentColor; border-radius:99px; }
+  #alert { border-color:var(--red); background:#2a1416; }
+  #alert strong { display:block; font-size:18px; }
+  .cabin { display:grid; grid-template-columns:auto 1fr; gap:20px; align-items:center; }
+  .led { background:#07090c; border:1px solid var(--line); border-radius:10px; min-width:132px; padding:10px 14px; text-align:center; font:700 76px/1 ui-monospace, Consolas, monospace; color:var(--amber); }
+  .cabin b { display:block; font-size:20px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border:0; padding-bottom:0; }
+  #doors span:first-child { display:inline-block; } #doors span:first-child::first-letter { text-transform:uppercase; }
+  .row time { color:var(--muted); font-size:13px; white-space:nowrap; }
+  [lang=ar] { display:block; direction:rtl; text-align:start; color:var(--muted); font-size:14px; }
+  .nums { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .nums b { display:block; font-size:26px; font-variant-numeric:tabular-nums; }
+  .bars { display:flex; align-items:flex-end; gap:2px; height:120px; } .bars i { flex:1; background:var(--amber); border-radius:3px 3px 0 0; min-height:2px; }
+  .axis { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-top:4px; }
+  .hbar { display:grid; grid-template-columns:72px 1fr 40px; gap:8px; align-items:center; margin:6px 0; font-size:14px; } .hbar i { display:block; height:12px; background:var(--amber); border-radius:0 4px 4px 0; } .hbar span:last-child { text-align:end; }
+  label { display:block; font-size:14px; color:var(--muted); margin-bottom:4px; }
+  input, select { width:100%; font:inherit; color:inherit; background:#10161e; border:1px solid var(--line); border-radius:10px; padding:12px; }
+  button { font:600 16px system-ui; background:var(--amber); color:#17120a; border:0; border-radius:10px; padding:12px 16px; cursor:pointer; }
+  button.ghost { background:none; color:var(--text); border:1px solid var(--line); }
+  button:disabled { opacity:.5; } :focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+  .pick { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border:0; margin:0; padding:0; } .pick legend { padding:0; margin-bottom:6px; color:var(--muted); font-size:14px; }
+  .pick label { margin:0; } .pick input { position:absolute; opacity:0; width:1px; } .pick span { display:block; text-align:center; padding:14px 4px; border:1px solid var(--line); border-radius:10px; color:var(--text); font-weight:600; }
+  .pick input:checked + span { border-color:var(--amber); color:var(--amber); } .pick input:focus-visible + span { outline:2px solid var(--text); outline-offset:2px; }
+  .meter { height:10px; border-radius:5px; background:#07090c; overflow:hidden; margin:10px 0 6px; } .meter i { display:block; height:100%; background:var(--green); } .meter.warn i { background:var(--red); }
+  details { border-bottom:1px solid var(--line); padding:10px 0; } details:last-of-type { border:0; } summary { cursor:pointer; } details form { margin-top:12px; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:14px 0 8px; } .seg button { background:none; color:var(--muted); border:1px solid var(--line); font-size:14px; padding:10px 4px; } .seg button[aria-pressed=true] { color:var(--text); border-color:var(--amber); }
+  #graph { position:relative; touch-action:pan-y; } #graph svg { display:block; width:100%; height:auto; } #graph text { fill:var(--muted); font-size:12px; }
+  #tip { position:absolute; top:0; pointer-events:none; background:#07090c; border:1px solid var(--line); border-radius:8px; padding:6px 9px; font-size:13px; white-space:nowrap; }
+  .key { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--muted); margin-top:6px; } .key svg { vertical-align:-2px; margin-inline-end:5px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; } td, th { text-align:start; padding:6px 0; border-top:1px solid var(--line); font-weight:400; } th { color:var(--muted); }
+  #log { display:grid; gap:10px; align-content:end; min-height:38vh; } #log p { scroll-margin-bottom:150px; margin:0; padding:10px 14px; border-radius:14px; max-width:85%; white-space:pre-line; overflow-wrap:anywhere; background:var(--card); border:1px solid var(--line); justify-self:start; } #log p.me { background:var(--amber); color:#17120a; border:0; justify-self:end; } #log p.bad { color:var(--red); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; } .chips button { background:none; color:var(--text); border:1px solid var(--line); font-size:14px; font-weight:400; padding:9px 12px; }
+  #chatForm { grid-template-columns:1fr auto; gap:8px; position:sticky; bottom:calc(60px + env(safe-area-inset-bottom)); background:var(--bg); padding:10px 0; }
+  form, .stack { display:grid; gap:12px; } .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  nav { position:fixed; inset:auto 0 0; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  nav div { max-width:560px; margin:auto; display:grid; grid-template-columns:repeat(5,1fr); }
+  nav button { background:none; color:var(--muted); font-size:14px; padding:18px 0; border-radius:0; border-top:3px solid transparent; }
+  nav button[aria-current=page] { color:var(--amber); border-color:var(--amber); }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Asanseer Guard</h1><span id="conn" class="pill muted" hidden></span></header>
+
+  <section id="login" hidden>
+    <form class="card" id="loginForm">
+      <h2>Sign in</h2>
+      <fieldset class="pick"><legend>Who are you?</legend>
+        <label><input type="radio" name="who" value="0" checked><span>Ground</span></label>
+        <label><input type="radio" name="who" value="1"><span>First</span></label>
+        <label><input type="radio" name="who" value="admin"><span>Admin</span></label></fieldset>
+      <div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required aria-describedby="loginErr"></div>
+      <div class="bad" id="loginErr" aria-live="polite"></div>
+      <button>Sign in</button>
+    </form>
+  </section>
+
+  <section id="home" hidden>
+    <div class="card" id="alert" role="alert" hidden></div>
+    <div class="card cabin"><div class="led" id="floor">–</div><div><b id="move">–</b><span id="door"></span><div class="muted" id="seen"></div></div></div>
+    <div class="card"><h2>Landing doors</h2><div id="doors"></div></div>
+    <div class="card"><h2>Maintenance</h2><div id="vib"></div>
+      <div id="trips" hidden><div class="seg" id="metric"><button data-m="0">Vibration</button><button data-m="1">Jolts</button><button data-m="2">Trip time</button></div>
+        <div id="graph"><div id="tip" hidden></div></div><div class="key" id="key"></div>
+        <details><summary>Show as a table</summary><table id="tripTable"></table></details></div>
+      <button class="ghost adminOnly" id="retrain" style="margin-top:12px" hidden>Lift was repaired: learn again</button></div>
+    <div class="card adminOnly" hidden><h2>System</h2><div id="system"></div></div>
+  </section>
+
+  <section id="chat" hidden>
+    <div class="muted">Asanseer answers from the live sensors and can be wrong. Emergency: use the button in the cabin, or call 180 (rescue) or 123 (ambulance).</div>
+    <div id="log" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <form id="chatForm"><input id="chatText" maxlength="300" autocomplete="off" dir="auto" aria-label="Message to Asanseer" placeholder="Ask Asanseer / اسأل الأسانسير" required><button>Send</button></form>
+  </section>
+
+  <section id="alerts" hidden><div class="card"><h2>Alerts and events</h2><div id="events"></div></div></section>
+
+  <section id="stats" hidden>
+    <div class="card"><label for="days">Period</label><select id="days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+    <div class="card nums" id="totals"></div>
+    <div class="card"><h2>Trips per day</h2><div class="bars" id="byDay" role="img"></div><div class="axis" id="dayAxis"></div></div>
+    <div class="card"><h2>Busiest hours</h2><div class="bars" id="byHour" role="img"></div><div class="axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div></div>
+    <div class="card"><h2>Trips to each floor</h2><div id="byFloor"></div></div>
+    <button class="ghost" id="export" hidden>Export as CSV</button>
+  </section>
+
+  <section id="settings" hidden>
+    <form class="card" id="meForm"><h2 id="meTitle">Your details</h2>
+      <div><label for="meName">Name</label><input id="meName" maxlength="40" autocomplete="name" required></div>
+      <div><label for="mePhone">Phone number for SMS alerts</label><input id="mePhone" type="tel" autocomplete="tel" placeholder="01012345678"></div>
+      <button>Save</button><div class="muted" id="meMsg" aria-live="polite"></div></form>
+    <div class="card stack">
+      <h2>App notifications</h2>
+      <div class="muted" id="pushWhat"></div>
+      <button id="push">Turn on notifications</button>
+      <div id="pushMsg" class="muted" aria-live="polite"></div>
+    </div>
+    <div class="card adminOnly"><h2>Residents</h2><div id="people"></div></div>
+    <div class="card stack adminOnly">
+      <h2>Floor positions</h2>
+      <div class="muted">Saved: <span id="saved"></span>. Stop the cabin at a floor, wait 5 seconds, then record it.</div>
+      <div class="two"><button class="ghost" data-rec="0">Record ground</button><button class="ghost" data-rec="1">Record first</button></div>
+      <button class="ghost" id="clear">Delete saved floors</button>
+      <div id="cmdMsg" class="muted" aria-live="polite"></div>
+    </div>
+    <form class="card" id="pwForm"><h2>Change password</h2>
+      <div><label for="pwOld">Current password</label><input id="pwOld" type="password" autocomplete="current-password" required></div>
+      <div><label for="pwNew">New password (8 characters or more)</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></div>
+      <button class="ghost">Change password</button><div class="muted" id="pwMsg" aria-live="polite"></div></form>
+    <button class="ghost" id="out">Sign out</button>
+  </section>
+</main>
+<nav hidden><div><button data-tab="home">Lift</button><button data-tab="chat">Chat</button><button data-tab="alerts">Alerts</button><button data-tab="stats">Usage</button><button data-tab="settings">Settings</button></div></nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const store = { get token() { return localStorage.token || ''; } };
+let data = null, tab = 'home', timer;
+
+const fl = f => f === 0 ? 'ground floor' : f === 1 ? 'first floor' : f < 0 ? `basement ${-f}` : `floor ${f}`;
+const flAr = f => f === 0 ? 'الدور الأرضي' : f === 1 ? 'الدور الأول' : f < 0 ? `البدروم ${(-f).toLocaleString('ar-EG')}` : `الدور ${f.toLocaleString('ar-EG')}`;
+const WHY = { vibration: 'more vibration than normal', jolts: 'stronger jolts than normal', slow: 'trips are slower than normal' };
+const TEXT = {                                   // event: [English, Arabic, shows as a red banner]
+  sos: e => [`Emergency button pressed near ${fl(e.floor)}`, `حد داس زرار الطوارئ، الأسانسير جنب ${flAr(e.floor)}`, 1],
+  stuck: e => [`Cabin stuck between floors near ${fl(e.floor)}`, `الأسانسير واقف بين دورين جنب ${flAr(e.floor)}`, 1],
+  shaft_open: e => [`Danger: door open without the cabin on ${fl(e.floor)}`, `خطر: الباب مفتوح والأسانسير مش موجود في ${flAr(e.floor)}`, 1],
+  door_open: e => [`Door left open on ${fl(e.floor)}`, `باب الأسانسير مفتوح في ${flAr(e.floor)}، اقفله لو سمحت`, 1],
+  door_closed: e => [`Door closed on ${fl(e.floor)}`, `الباب اتقفل في ${flAr(e.floor)}`],
+  maint: e => [`Book maintenance: ${WHY[e.why] || WHY.vibration}`, 'الاهتزاز أعلى من الطبيعي، محتاج صيانة'],
+  offline: () => ['Lift monitor went offline', 'جهاز المتابعة فصل'],
+  sensor_lost: () => ['Cabin sensors stopped answering', 'حساسات الكابينة وقفت'],
+  sensor_back: () => ['Cabin sensors are back', 'حساسات الكابينة رجعت'],
+  door_lost: e => [`Door unit not reporting on ${fl(e.floor)}`, `حساس الباب فصل في ${flAr(e.floor)}`],
+  floor_set: e => [`Recorded ${fl(e.floor)}`, `اتسجل ${flAr(e.floor)}`],
+  floors_cleared: () => ['All floors deleted', 'اتمسحت كل الأدوار'],
+};
+const describe = e => (TEXT[e.e] || (() => [e.e, '']))(e);
+const ago = s => s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(Date.now() - s * 1000).toLocaleDateString();
+
+async function call(path, body) {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + store.token, ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
+  if (r.status === 401) { const e = (await r.json().catch(() => ({}))).error; if (path !== '/api/login') signOut(); throw Error(e || 'Please sign in'); }
+  if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Something went wrong, try again');
+  return r;
+}
+
+function show(t) {
+  tab = t;
+  for (const s of ['login', 'home', 'chat', 'alerts', 'stats', 'settings']) $(s).hidden = s !== t;
+  document.querySelector('nav').hidden = t === 'login'; $('conn').hidden = t === 'login';
+  document.querySelectorAll('nav button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (t === 'stats') loadStats();
+  if (t === 'settings') fillSettings();
+}
+
+function activeAlert() {                         // newest alert that has not been closed since
+  const s = data.state, late = 3600;
+  for (const e of data.events) {
+    if (data.now - e.ts > late) return;
+    if (!describe(e)[2]) continue;
+    if (['door_open', 'shaft_open'].includes(e.e) && data.events.some(x => x.e === 'door_closed' && x.floor === e.floor && x.ts >= e.ts)) continue;
+    if (e.e === 'stuck' && s && data.online && (!s.between || s.moving)) continue;
+    if (e.e === 'sos' && data.now - e.ts > 900) continue;
+    return e;
+  }
+}
+
+function render() {
+  const s = data.state, on = data.online;
+  $('conn').textContent = on ? 'Live' : 'Offline'; $('conn').className = 'pill ' + (on ? 'ok' : 'bad');
+  $('floor').textContent = s ? (s.floor === 0 ? 'G' : s.floor < 0 ? 'B' + -s.floor : s.floor) : '–';
+  $('move').textContent = !s ? 'No data yet' : !on ? 'Last known position' : s.moving ? 'Moving' : s.between ? 'Between floors' : 'Stopped';
+  $('door').textContent = s ? (s.door ? 'Cabin door open' : 'Cabin door closed') : ''; $('door').className = s?.door ? 'bad' : 'ok';
+  $('seen').textContent = s ? 'Updated ' + ago(data.now - s.at) : 'Waiting for the device to connect';
+  $('doors').innerHTML = (s?.doors || []).slice().sort((a, b) => b[0] - a[0]).map(([f, o]) => `<div class="row"><span>${esc(fl(f))}${!data.me.admin && f === +data.me.id ? ' (yours)' : ''}</span><span class="${['ok', 'bad', 'muted'][o]}">${['Closed', 'Open', 'Not reporting'][o]}</span></div>`).join('') || '<div class="muted">No door units connected yet</div>';
+  const m = data.model;
+  $('vib').innerHTML = !m ? '<div class="muted">Starts learning after the first trip</div>'
+    : m.n < m.need ? `<b>Learning what is normal</b><div class="meter"><i style="width:${m.n / m.need * 100}%"></i></div><div class="muted">${m.n} of ${m.need} trips</div>`
+    : `<b class="${m.alert ? 'bad' : 'ok'}">${m.alert ? 'Book maintenance: ' + WHY[m.why] : 'Running normally'}</b><div class="meter ${m.health <= 50 ? 'warn' : ''}"><i style="width:${m.health}%"></i></div><div class="muted">Health ${m.health}%. Vibration ${m.now[0]} mg, normally ${m.normal[0]} mg. Jolts ${m.now[1]} mg, normally ${m.normal[1]} mg.</div>`;
+  if (m?.n !== drawn) { drawn = m?.n; loadTrips(); }
+  $('system').innerHTML = [['Lift monitor', on ? 'Online' : 'Offline', on], ['Motion sensor', s?.mpu ? 'Working' : 'Not answering', s?.mpu], ['SMS backup', s?.sim === 1 ? 'Ready' : s?.sim === 0 ? 'No mobile network' : 'Not answering', s?.sim === 1]]
+    .map(([k, v, good]) => `<div class="row"><span>${k}</span><span class="${good ? 'ok' : 'bad'}">${v}</span></div>`).join('');
+  const a = activeAlert(); $('alert').hidden = !a;
+  const html = a ? `<strong>${esc(describe(a)[0])}</strong><span lang="ar">${esc(describe(a)[1])}</span>` : '';
+  if ($('alert').dataset.html !== html) $('alert').innerHTML = $('alert').dataset.html = html;
+  $('events').innerHTML = data.events.map(e => { const [en, ar, red] = describe(e); return `<div class="row"><div><span class="${red ? 'bad' : ''}">${esc(en)}</span><span lang="ar">${esc(ar)}</span></div><time>${ago(data.now - e.ts)}</time></div>`; }).join('') || '<div class="muted">Nothing has happened yet</div>';
+  document.querySelectorAll('.adminOnly').forEach(e => e.hidden = !data.me.admin); $('export').hidden = !data.me.admin; $('retrain').hidden = !data.me.admin || !data.model;
+  $('saved').textContent = data.floors.join(', ') || 'none';
+}
+
+// ---- vibration graph: one point per trip, the learned normal range shaded ----
+let drawn = null, trips = null, metric = 0;
+const METRIC = [['Vibration', 'mg'], ['Strongest jolt', 'mg'], ['Time per floor', 's']];
+const at = ts => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function loadTrips() { try { trips = await (await call('/api/trips')).json(); drawTrips(); } catch { drawn = null; } }
+function drawTrips() {
+  const t = trips.trips, r = trips.range?.[metric], [name, unit] = METRIC[metric], v = t.map(p => p.x[metric]), high = i => !!r && v[i] > r[1];
+  $('trips').hidden = !t.length; if (!t.length) return;
+  document.querySelectorAll('#metric button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === metric));
+  const W = 340, H = 180, L = 30, R = 332, T = 10, B = 156, top = Math.max(...v, r ? r[1] : 0, 1) * 1.1;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(s => top / s <= 4) || 10000;
+  const X = i => t.length > 1 ? L + 6 + i * (R - L - 12) / (t.length - 1) : (L + R) / 2, Y = n => B - n / top * (B - T);
+  const grid = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step).map(n => `<line x1="${L}" x2="${R}" y1="${Y(n)}" y2="${Y(n)}" stroke="#2a3442"/><text x="${L - 6}" y="${Y(n) + 4}" text-anchor="end">${n}</text>`).join('');
+  const lo = r && Math.max(0, 2 * r[0] - r[1]);
+  $('graph').querySelector('svg')?.remove();
+  $('graph').insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} of the last ${t.length} trips in ${unit}, ${v.filter((_, i) => high(i)).length} above the normal range">
+    ${r ? `<rect x="${L}" y="${Y(r[1])}" width="${R - L}" height="${Y(lo) - Y(r[1])}" fill="#38d996" opacity=".13"/>` : ''}${grid}
+    <polyline points="${v.map((n, i) => X(i) + ',' + Y(n)).join(' ')}" fill="none" stroke="#c98500" stroke-width="2" stroke-linejoin="round"/>
+    ${v.map((n, i) => high(i) ? `<path d="M${X(i)} ${Y(n) - 5.5}l5.5 5.5-5.5 5.5-5.5-5.5z" fill="#e5484d" stroke="#151c25"/>` : t.length <= 40 ? `<circle cx="${X(i)}" cy="${Y(n)}" r="4" fill="#c98500" stroke="#151c25"/>` : '').join('')}
+    <line id="cross" y1="${T}" y2="${B}" stroke="#95a1b2" visibility="hidden"/>
+    <text x="${L}" y="${H - 6}">${at(t[0].ts)}</text>${t.length > 1 ? `<text x="${R}" y="${H - 6}" text-anchor="end">${at(t.at(-1).ts)}</text>` : ''}</svg>`);
+  $('key').innerHTML = `<span>${name}, ${unit}</span>` + (r ? '<span><svg width="14" height="12"><rect width="14" height="12" fill="#38d996" opacity=".3"/></svg>Normal range</span><span><svg width="12" height="12"><path d="M6 0l6 6-6 6-6-6z" fill="#e5484d"/></svg>Above normal</span>' : '<span>The normal range appears after 30 trips</span>');
+  const tf = f => f === 0 ? 'Ground' : f === 1 ? 'First' : f;
+  $('tripTable').innerHTML = `<tr><th>Trip</th><th>To</th><th>${name}</th></tr>` + t.map((p, i) => `<tr><td>${at(p.ts)}</td><td>${tf(p.to)}</td><td class="${high(i) ? 'bad' : ''}">${Math.round(v[i] * 10) / 10} ${unit}${high(i) ? ', high' : ''}</td></tr>`).reverse().slice(0, 20).join('');
+  const svg = $('graph').querySelector('svg'), hide = () => { $('tip').hidden = true; $('cross').setAttribute('visibility', 'hidden'); };
+  hide();
+  svg.onpointerdown = svg.onpointermove = e => {
+    const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W;
+    const i = v.reduce((k, _, j) => Math.abs(X(j) - x) < Math.abs(X(k) - x) ? j : k, 0);
+    $('cross').setAttribute('x1', X(i)); $('cross').setAttribute('x2', X(i)); $('cross').setAttribute('visibility', 'visible');
+    $('tip').hidden = false; $('tip').innerHTML = `<b>${Math.round(v[i] * 10) / 10} ${unit}</b>${high(i) ? ' above normal' : ''}<br>${at(t[i].ts)}`;
+    $('tip').style.left = X(i) / W * b.width + (X(i) > W / 2 ? -$('tip').offsetWidth - 14 : 14) + 'px';   // beside the point, never on it
+  };
+  svg.onpointerleave = hide;
+}
+document.querySelectorAll('#metric button').forEach(b => b.onclick = () => { metric = +b.dataset.m; if (trips) drawTrips(); });
+
+// ---- chat ----
+let turns = [];                                  // [question, answer] pairs, kept until the app is closed
+const bubble = (text, cls = '') => { const p = document.createElement('p'); p.className = cls; p.dir = 'auto'; p.textContent = text; $('log').append(p); p.scrollIntoView({ block: 'nearest' }); return p; };
+function startChat() { turns = []; $('log').replaceChildren(); $('chips').hidden = false; bubble('أهلاً، أنا الأسانسير! اسألني أنا فين أو أخباري إيه.\nHi, I am your elevator. Ask me where I am or how I am doing.'); }
+$('chips').innerHTML = ['إنت فين دلوقتي؟', 'محتاج صيانة؟', 'Is any door open?', 'What happened today?'].map(t => `<button dir="auto">${t}</button>`).join('');
+async function chat(text) {
+  const button = $('chatForm').querySelector('button'); if (button.disabled) return;
+  button.disabled = true; $('chips').hidden = true; bubble(text, 'me'); const p = bubble('...');
+  try { const { reply } = await (await call('/api/chat', { text, before: turns.slice(-3) })).json(); p.textContent = reply; turns.push([text, reply]); }
+  catch (e) { p.textContent = e.message; p.className = 'bad'; }
+  p.scrollIntoView({ block: 'nearest' }); button.disabled = false;
+}
+$('chips').onclick = e => e.target.tagName === 'BUTTON' && chat(e.target.textContent);
+$('chatForm').onsubmit = e => { e.preventDefault(); const t = $('chatText').value.trim(); if (t && !$('chatForm').querySelector('button').disabled) { $('chatText').value = ''; chat(t); } };
+
+async function tick() {
+  clearTimeout(timer);
+  if (!store.token) return;
+  try { data = await (await call('/api/state')).json(); render(); }
+  catch (e) { $('conn').textContent = 'No connection'; $('conn').className = 'pill bad'; if (!data) throw e; }
+  finally { if (store.token && !document.hidden) timer = setTimeout(() => tick().catch(() => {}), 3000); }
+}
+document.addEventListener('visibilitychange', () => document.hidden ? clearTimeout(timer) : tick().catch(() => {}));
+
+const bars = (el, vals, what) => { const m = Math.max(...vals, 1); el.innerHTML = vals.map(v => `<i style="height:${v / m * 100}%" title="${v}"></i>`).join(''); el.setAttribute('aria-label', `${what}, highest ${Math.max(...vals)}`); };
+async function loadStats() {
+  try {
+    const { items, days } = await (await call('/api/stats?days=' + $('days').value)).json();
+    const map = Object.fromEntries(items.map(i => [i.sk.slice(4), i])), list = [];
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+    for (let d = days - 1; d >= 0; d--) { const x = new Date(today + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - d); list.push(x.toISOString().slice(0, 10)); }
+    const sum = k => items.reduce((a, i) => a + (i[k] || 0), 0), trips = sum('trips');
+    const hours = Array.from({ length: 24 }, (_, h) => sum('h' + h)), top = hours.indexOf(Math.max(...hours));
+    $('totals').innerHTML = `<div><b>${trips}</b><span class="muted">trips</span></div><div><b>${trips ? Math.round(sum('secs') / trips) : 0} s</b><span class="muted">average trip</span></div><div><b>${trips ? String(top).padStart(2, '0') + ':00' : '–'}</b><span class="muted">busiest hour</span></div>`;
+    bars($('byDay'), list.map(d => map[d]?.trips || 0), 'Trips per day'); bars($('byHour'), hours, 'Trips per hour of day');
+    $('dayAxis').innerHTML = `<span>${list[0]}</span><span>${list.at(-1)}</span>`;
+    const floors = [...new Set(items.flatMap(i => Object.keys(i).filter(k => /^f-?\d+$/.test(k))))].map(k => [+k.slice(1), sum(k)]).sort((a, b) => b[0] - a[0]), m = Math.max(...floors.map(f => f[1]), 1);
+    $('byFloor').innerHTML = floors.map(([f, n]) => `<div class="hbar"><span>${f === 0 ? 'Ground' : f === 1 ? 'First' : f}</span><i style="width:${n / m * 100}%"></i><span>${n}</span></div>`).join('') || '<div class="muted">No trips in this period</div>';
+  } catch (e) { $('totals').innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+}
+$('days').onchange = loadStats;
+$('export').onclick = async () => {
+  try {
+    const url = URL.createObjectURL(await (await call('/api/export.csv?days=' + $('days').value)).blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'asanseer-usage.csv' }); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) { alert(e.message); }
+};
+
+// ---- notifications ----
+const reg = 'serviceWorker' in navigator ? navigator.serviceWorker.register('/sw.js') : null;
+const remember = async () => { if ('caches' in window) await (await caches.open('cfg')).put('/cfg', new Response(JSON.stringify({ token: store.token }))); };   // the service worker reads this
+const subscription = async () => reg && 'PushManager' in window ? (await (await reg, navigator.serviceWorker.ready)).pushManager.getSubscription() : null;
+async function pushState() {
+  const can = reg && 'PushManager' in window, sub = await subscription();
+  $('push').disabled = !can; $('push').textContent = sub ? 'Turn off notifications' : 'Turn on notifications';
+  if (!can) $('pushMsg').textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone: tap Share, then Add to Home Screen, and open the app from there.' : 'This browser cannot show notifications.';
+}
+$('push').onclick = async () => {
+  $('push').disabled = true; $('pushMsg').textContent = '';
+  try {
+    let sub = await subscription();
+    if (sub) { await call('/api/unsub', { endpoint: sub.endpoint }); await sub.unsubscribe(); $('pushMsg').textContent = 'Notifications are off.'; }
+    else {
+      if (await Notification.requestPermission() !== 'granted') throw Error('Allow notifications for this app in your phone settings, then try again.');
+      const k = Uint8Array.from(atob(data.vapidPublic.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      sub = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
+      await remember(); await call('/api/sub', { endpoint: sub.endpoint });
+      $('pushMsg').textContent = 'Notifications are on.';
+    }
+  } catch (e) { $('pushMsg').textContent = e.message; }
+  pushState();
+};
+// ---- people ----
+let filledFor = '';
+function fillSettings() {
+  pushState();
+  if (!data || filledFor === data.me.id) return;             // do not overwrite what is being typed
+  filledFor = data.me.id;
+  $('meTitle').textContent = data.me.admin ? 'Your details (admin)' : 'Your details';
+  $('meName').value = data.me.name; $('mePhone').value = data.me.phone.replace(/^\+20/, '0');
+  $('pushWhat').textContent = data.me.admin ? 'Every alert, including when the lift needs maintenance.' : 'Emergencies, a stuck cabin, and a door left open on your floor.';
+  $('people').innerHTML = data.people.filter(p => p.id !== 'admin').map(p => `<details><summary>${esc(p.name)} <span class="muted">${p.id === '0' ? 'Ground' : 'First'}</span></summary>
+    <form data-id="${p.id}"><div><label>Name<input name="name" maxlength="40" required value="${esc(p.name)}"></label></div>
+    <div><label>Phone number for SMS alerts<input name="phone" type="tel" placeholder="01012345678" value="${esc(p.phone.replace(/^\+20/, '0'))}"></label></div>
+    <div><label>New password (leave empty to keep)<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="100"></label></div>
+    <button>Save</button><div class="muted" aria-live="polite"></div></form></details>`).join('');
+}
+const saved = 'Saved. The lift monitor gets the new number as soon as it is online.';
+$('meForm').onsubmit = async e => { e.preventDefault(); try { await call('/api/profile', { name: $('meName').value, phone: $('mePhone').value }); $('meMsg').textContent = saved; } catch (x) { $('meMsg').textContent = x.message; } };
+$('people').onsubmit = async e => {
+  e.preventDefault(); const f = e.target, id = f.dataset.id, msg = f.lastElementChild;
+  try {
+    const p = await (await call('/api/profile', { id, name: f.elements.name.value, phone: f.elements.phone.value })).json();
+    if (f.elements.password.value) await call('/api/password', { id, password: f.elements.password.value });
+    msg.textContent = f.elements.password.value ? 'Saved. They need to sign in with the new password.' : saved;
+    f.elements.password.value = ''; f.previousElementSibling.firstChild.textContent = p.name + ' ';
+  } catch (x) { msg.textContent = x.message; }
+};
+$('pwForm').onsubmit = async e => {
+  e.preventDefault();
+  try { localStorage.token = (await (await call('/api/password', { current: $('pwOld').value, password: $('pwNew').value })).json()).token; await remember(); $('pwForm').reset(); $('pwMsg').textContent = 'Password changed. Other phones were signed out.'; }
+  catch (x) { $('pwMsg').textContent = x.message; }
+};
+
+// ---- admin ----
+const send = async (c, ok) => { try { await call('/api/cmd', { c }); $('cmdMsg').textContent = ok; } catch (e) { $('cmdMsg').textContent = e.message; } };
+document.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {
+  const f = +b.dataset.rec;
+  if (!data.online) { $('cmdMsg').textContent = 'The lift monitor is offline.'; return; }
+  if (data.floors.includes(f) && !confirm(`The ${fl(f)} is already saved. Replace it with this position?`)) return;
+  send('S' + f, `Sent. "Recorded ${fl(f)}" appears under Alerts when it is done.`);
+});
+$('retrain').onclick = async () => { if (!confirm('Forget what is normal and learn again from the next trips?')) return; try { await call('/api/retrain', {}); tick(); } catch (e) { alert(e.message); } };
+$('clear').onclick = () => confirm('Delete all saved floors? You will need to record them again.') && send('X', 'Sent.');
+
+// ---- sign in ----
+function signOut() { localStorage.removeItem('token'); data = null; filledFor = ''; drawn = null; trips = null; $('trips').hidden = true; startChat(); if ('caches' in window) caches.delete('cfg'); clearTimeout(timer); show('login'); }
+$('out').onclick = async () => { try { const s = await subscription(); if (s) { await call('/api/unsub', { endpoint: s.endpoint }); await s.unsubscribe(); } } catch { /* signing out anyway */ } signOut(); };
+$('loginForm').onsubmit = async e => {
+  e.preventDefault(); $('loginErr').textContent = '';
+  try {
+    localStorage.token = (await (await call('/api/login', { id: document.querySelector('[name=who]:checked').value, password: $('pw').value })).json()).token;
+    await tick(); await remember(); $('pw').value = ''; show('home');
+  } catch (err) { localStorage.removeItem('token'); $('loginErr').textContent = err.message; }
+};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
+startChat(); show(store.token ? 'home' : 'login'); tick().catch(() => {});
+</script>
+</body>
+</html>

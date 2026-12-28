@@ -1,0 +1,63 @@
+name: Android APK
+on:
+  push: { branches: [main], paths: ['android/**', '.github/workflows/apk.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.13' }
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE: ${{ runner.temp }}/release.p12
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+          gradle -p android assembleRelease --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk Asanseer-Guard.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs Asanseer-Guard.apk
+      - uses: actions/upload-artifact@v7
+        with: { name: apk, path: Asanseer-Guard.apk }
+  smoke:                                      # does it install and open on a real Android image?
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install Asanseer-Guard.apk
+            adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+            adb shell am set-debug-app --persistent com.android.chrome
+            adb logcat -c
+            adb shell am start -W -n com.asanseer.guard/com.google.androidbrowserhelper.trusted.LauncherActivity
+            sleep 35
+            adb exec-out screencap -p > screen.png
+            adb logcat -d > log.txt
+            ! grep -A3 "FATAL EXCEPTION" log.txt | grep com.asanseer.guard
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: smoke, path: "screen.png\nlog.txt" }
+  release:
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: apk }
+      - run: gh release create "app-v1.0.${{ github.run_number }}" Asanseer-Guard.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Android app 1.0.${{ github.run_number }}" --notes "Download Asanseer-Guard.apk on an Android phone and open it to install."
+        env: { GH_TOKEN: "${{ github.token }}" }

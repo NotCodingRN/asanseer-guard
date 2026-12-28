@@ -115,3 +115,21 @@ All application logic (floor calibration and matching, event detection, data con
 - Public broker without TLS or login; AWS IoT Core with TLS and per-device certificates is planned for G3.
 - Weather drift shifts all saved floor pressures together; re-zeroing at the ground floor is the next firmware change.
 - Black Pill USB does not enumerate on our board, so debug output goes through the ESP32.
+
+## Final system (AWS)
+
+STM32 sensors -> main ESP32 -> AWS IoT Core -> Lambda + DynamoDB -> phone app. SMS through the SIM800L is the backup.
+
+| Folder | What it is |
+|---|---|
+| `stm32_node` | Cabin sensors, emergency button, trips |
+| `esp32_main` | Cloud link, SMS, landing doors, dashboard on the "AsanseerGuard" hotspot (copy `secrets.example.h` to `secrets.h`) |
+| `door_ground`, `door_first` | Landing door units with a fixed floor; `door_unit` is the same with the floor typed once over serial |
+| `aws` | Backend and app. `node aws/deploy.mjs <profile>` deploys, `node --test aws/test.mjs` tests, `node aws/dev.mjs` runs it locally |
+
+The Android app is in `android/`. GitHub Actions builds and signs it, and the APK is under [Releases](https://github.com/NotCodingRN/asanseer-guard/releases/latest). It shows the AWS app full screen, so changes to `aws/src/app` need a deploy but no new APK. Keep `android/.signing/`: updates must be signed with the same key.
+
+`aws/.secrets.json` (first passwords) and `esp32_main/aws_certs.h` (device certificate) are private and git-ignored.
+The chat (Amazon Nova 2 Lite on Bedrock) only reads live facts, controls nothing, and allows 40 questions a day per account; anything about being trapped or hurt gets a fixed answer.
+The maintenance model is unsupervised anomaly detection: it learns the first 30 trips (vibration, jolts, seconds per floor) as a multivariate Gaussian and scores later trips by Mahalanobis distance. It was tested on simulated trips only.
+Accounts: house admin, ground floor, first floor. Names, SMS numbers and passwords are changed in the app; the ESP32 keeps a copy of the numbers for when the internet is down.
