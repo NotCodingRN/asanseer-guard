@@ -1,105 +1,111 @@
 # Asanseer Guard
 
-Retrofit IoT monitor for elevators in older Egyptian buildings. CIE 448 IoT Systems Engineering, Zewail City, Fall 2026.
+Retrofit IoT monitor for elevators in older Egyptian buildings: which floor the cabin is on, which door was left open, emergency alerts and early signs of wear. It is never wired into the elevator's controller or safety circuit.
 
-Repository: https://github.com/NotCodingRN/asanseer-guard
+CIE 448 IoT Systems Engineering, Zewail City, Fall 2026.
 
 **Team:** Youssef Mamdouh (202300659), Youssef Zaher Fouda (202300641), Mohamed Alsayed Selim (202300898), Alaa Mohamed Aladdin (202300746).
 
+**Android app:** [download the APK](https://github.com/NotCodingRN/asanseer-guard/releases/latest/download/Asanseer-Guard.apk)
+
 ```
-BMP180 + MPU-6050 + door contact ──I²C/GPIO──▶ STM32F401 Black Pill ──UART 115200──▶ ESP32 ──Wi-Fi/MQTT──▶ broker ──▶ web app
-                                                 (floor + alert logic)   ◀── commands ──
+cabin sensors --I2C/GPIO--> STM32F401 --UART--> main ESP32 --MQTT over TLS--> AWS IoT Core --> Lambda + DynamoDB --> phone app
+                                                 ^       \
+                    2 door ESP32s --ESP-NOW------+        +--> SIM800L (SMS, emergencies only)
 ```
 
 ## Repository layout
 
-| Path | What it is |
+| Folder | What it is |
 |---|---|
-| `stm32_node/` | STM32 firmware: reads the sensors, decides floor, motion, door-left-open and stuck events, sends JSON lines |
-| `esp32_gateway/` | ESP32 firmware: forwards the STM32's lines to MQTT and relays app commands back |
-| `esp32_hw_test/` | ESP32 firmware for bench testing without a router: its own Wi-Fi hotspot and web page (live readings, floor calibration), plus the same in the Serial Monitor |
-| `esp32_sim800_test/` | SIM800L bench test: SIM, signal, network, test SMS |
-| `app/index.html` | Web app: live floor, door and cabin state, Arabic alerts, event log, commands |
+| `stm32_node` | Cabin node: floor, movement, door, stuck, trips, emergency button, 16x2 screen |
+| `esp32_main` | Main unit: cloud link, landing doors, SMS, dashboard on its own hotspot |
+| `door_ground`, `door_first` | Landing door units. `door_unit` is the same with the floor typed once over serial |
+| `aws` | Backend, web app, deploy script and tests |
+| `android` | Native Android app (Kotlin, Jetpack Compose) |
+| `docs/wiring.pdf` | Breadboard drawings |
+| `calibrate_esp32`, `esp32_sim800_test`, `link_test_*`, `sensor_test_*` | Bench tests |
+| `esp32_gateway`, `esp32_hw_test`, `app` | Earlier versions from the G2 prototype, not used in the final system |
 
-## Hardware and wiring
+## Wiring
 
-Hole-by-hole breadboard drawings for the main unit, the SIM800L and the door units: `docs/wiring.pdf`.
-
-| Part | Black Pill | ESP32 |
-|---|---|---|
-| BMP180 and MPU-6050 (shared I²C) | 3V3, G, B6 (SCL), B7 (SDA) | – |
-| Magnetic door contact | B0 and G | – |
-| UART link (USART2) | A2 (TX) | D32 (RX) |
-| UART link | A3 (RX) | D33 (TX) |
-| Ground | G | GND |
-| Programming | SWD header via ST-Link V2 | Micro-USB |
-
-A9 on our Black Pill is faulty, so the link uses USART2 on A2/A3 instead of USART1.
-
-## Dependencies (versions used for the G2 demo)
-
-| Tool | Version |
+| Part | Connects to |
 |---|---|
-| Arduino IDE / arduino-cli | 2.3.10 / 1.5.1 |
-| STM32 MCU based boards (STMicroelectronics) | 3.1.0 |
+| BMP180 and MPU-6050 | STM32 3V3, G, B6 (SCL), B7 (SDA) |
+| Cabin door contact | STM32 B0 and G |
+| Emergency button | STM32 B1 and G |
+| 16x2 I2C screen (optional) | STM32 5V, G, B10 (SCL), B3 (SDA) |
+| STM32 to main ESP32 | A2 to D32, A3 to D33, G to GND |
+| SIM800L | TXD to ESP32 D26. ESP32 D27 through 1 k to RXD, with 10 k from RXD to GND. GND to GND |
+| Landing door contact | D27 and GND of that floor's door ESP32 |
+
+**The SIM800L needs its own 3.7 to 4.2 V supply that can give 2 A**, with 1000 uF beside it. It restarts again and again on a laptop USB port. Never give it 5 V.
+
+## Setup
+
+### 1. Tools
+
+| Tool | Version we used |
+|---|---|
+| Arduino IDE | 2.3.10 |
+| STM32 MCU based boards (STMicroelectronics) | 3.1.0, plus STM32CubeProgrammer |
 | esp32 (Espressif) | 3.3.12 |
-| STM32CubeProgrammer | needed by the STM32 upload (install to the default path) |
-| Adafruit BMP085 Library (+ Adafruit BusIO, Unified Sensor) | 1.2.4 (1.17.4, 1.1.15) |
+| Adafruit BMP085 Library | 1.2.4 |
 | PubSubClient | 2.8 |
-| mqtt.js (browser, loaded from unpkg) | 5.3.5 |
+| Node.js and AWS CLI | only for the backend; Node 22 or newer |
 
-## Setup and run
+### 2. Backend
 
-1. **STM32**: open `stm32_node/stm32_node.ino`. Tools: Board *Generic STM32F4 series*, part *BlackPill F401CC*, Upload *STM32CubeProgrammer (SWD)*, U(S)ART *Enabled (generic 'Serial')*, USB support *None*. Upload with the ST-Link connected.
-2. **ESP32**: copy `esp32_gateway/secrets.example.h` to `esp32_gateway/secrets.h` and put in a 2.4 GHz Wi-Fi name and password. Open `esp32_gateway/esp32_gateway.ino`, Board *ESP32 Dev Module*, upload. The Serial Monitor (115200) shows `MQTT connected`, then the STM32's JSON lines.
-3. **App**: open `app/index.html` in Chrome on any device with internet. It shows *Gateway online* and the live state.
-4. **Bench test without a router**: flash `esp32_hw_test/esp32_hw_test.ino` instead of the gateway. Connect a phone to Wi-Fi `AsanseerGuard` (password `asanseer123`, change it in the sketch) and open `http://192.168.4.1`. If the phone drops the network for having no internet, choose "stay connected" or turn off mobile data. The Serial Monitor (line ending *Newline*) still works too.
+1. Set up an AWS CLI profile, then run `node aws/deploy.mjs <profile>`.
+2. It creates the cloud resources, `esp32_main/aws_certs.h` (the device certificate) and `aws/.secrets.json` (first passwords). Both files are private and git-ignored.
+3. Open the printed address to sign in as admin, ground floor or first floor.
 
-### Floor calibration
+To try the app without AWS or hardware: `node aws/dev.mjs`, then open http://localhost:8080 (password `password`).
 
-Put the cabin at a floor, hold still about 3 s, and send `S<name>`, where the name is a whole number from −99 to 99 (`S-1` basement, `S0` ground, `S3` …). On the hardware-test web page, type the name and press **Record here**; in its Serial Monitor, type e.g. `s-1`. Recording an existing name replaces it. Up to 12 floors are kept in the STM32's flash. `L` lists them, `X` deletes all of them (the floor is then estimated from height until you record new ones), `C` is the same as `S0`. A fresh board starts with the five floors measured in our test building (0–4).
+### 3. Boards
 
-## Data contract
+1. **STM32:** open `stm32_node`. Board *Generic STM32F4 series*, part *BlackPill F401CC*, upload *STM32CubeProgrammer (SWD)*, U(S)ART *Enabled (generic 'Serial')*, USB *None*. Upload with the ST-Link.
+2. **Main ESP32:** copy `esp32_main/secrets.example.h` to `secrets.h` and fill in a 2.4 GHz Wi-Fi, a hotspot password and the phone numbers. Board *ESP32 Dev Module*, upload.
+3. **Door ESP32s:** upload `door_ground` to one and `door_first` to the other. If open and closed come out reversed, swap `HIGH` and `LOW` in `loop()`; our first-floor contact needed this.
+4. The main unit's Serial Monitor (115200) should show `cloud: connected`.
 
-STM32 → ESP32: one JSON object per line, 115200 baud 8N1.
+Without internet, join the Wi-Fi `AsanseerGuard` and open http://192.168.4.1 for the local dashboard.
 
-| Line | Example | When |
-|---|---|---|
-| Telemetry | `{"t":"tele","floor":2,"between":0,"door":0,"moving":0,"open_s":0,"dp":94,"p":100306}` | Every second |
-| Door left open | `{"t":"evt","e":"door_open","floor":2,"open_s":10}` | Door open ≥ 10 s (60 s in the product) |
-| Door closed | `{"t":"evt","e":"door_closed","floor":2,"open_s":34}` | Door closes after an alert |
-| Stuck | `{"t":"evt","e":"stuck","floor":2}` | Still and between floors ≥ 20 s |
-| Floor saved | `{"t":"evt","e":"floor_set","floor":-1,"p":100450}` | After an `S<name>` command |
-| Floor table | `{"t":"floors","n":[-1,0,1],"p":[100450,100400,100355]}` (names, pressures) | At boot, after `L`, and after every change |
+### 4. Record the floors
 
-ESP32 → STM32 commands (one per line): `S<name>` (−99 … 99), `L`, `X`, `C`. Floor numbers in all messages are these names, so they can be negative.
+Put the cabin at a floor, wait about 3 s and send `S<floor>` from the app (admin): `S0` for ground, `S1` for first. Do this on site, because the stored defaults belong to our test building.
 
-MQTT (broker `broker.hivemq.com`, site id `zc448-asg-7k2` in both the gateway and the app):
+## Messages
 
-| Topic | Direction | Payload |
-|---|---|---|
-| `asg/<site>/telemetry` | gateway → app | Telemetry line |
-| `asg/<site>/event` | gateway → app | Event line |
-| `asg/<site>/status` | gateway → app (retained, last will) | `online` / `offline` |
-| `asg/<site>/cmd` | app → gateway | `status` (republish last state), `calibrate` |
+STM32 to ESP32, one JSON object per line:
 
-## Measured so far
-
-| Check | Result |
+| Message | Example |
 |---|---|
-| Sensors on I²C | 0x68 (MPU-6050) and 0x77 (BMP180) detected |
-| UART link | Both directions working at 115200 |
-| Barometer at rest | 3–6 Pa drift |
-| Floor calibration, 5 floors | 100400, 100355, 100306, 100262, 100223 Pa (39–49 Pa steps) |
+| Live state, every second | `{"t":"tele","floor":1,"between":0,"door":0,"moving":0,"open_s":0,"p":100979,"v":2,"mpu":1}` |
+| Door left open, closed again | `{"t":"evt","e":"door_open","floor":1,"open_s":10}`, `door_closed` |
+| Stuck between floors | `{"t":"evt","e":"stuck","floor":0}` |
+| Emergency button | `{"t":"evt","e":"sos","floor":1,"between":0}` |
+| Trip | `{"t":"evt","e":"trip","from":0,"to":1,"s":9,"v":20,"pk":61}` (seconds, average vibration and strongest jolt in mg) |
+| Saved floors | `{"t":"floors","n":[0,1],"p":[101050,100979]}` |
 
-## Reused components
+The main ESP32 adds landing door events (`"landing":1`), `shaft_open` (landing door open while the cabin is elsewhere), `door_lost` and a timestamp. It publishes to `asg/<site>/up` and listens on `asg/<site>/cmd`. Floor commands are `S<floor>`, `L` (list) and `X` (delete all).
 
-- Arduino cores: STM32duino (STMicroelectronics) and Arduino-ESP32 (Espressif).
-- Libraries: Adafruit BMP085 Library, PubSubClient, mqtt.js.
-- Public MQTT broker by HiveMQ for development (to be replaced by AWS IoT Core).
-- AI assistance (Claude) for code drafting, debugging and documentation; every part was compiled and tested on our hardware by the team.
+## Tests
 
-All application logic (floor calibration and matching, event detection, data contract, gateway and app) is our own work.
+| Command | What it checks |
+|---|---|
+| `node --test aws/test.mjs` | 20 backend tests: alerts, accounts, limits, maintenance model, chat |
+| `node aws/chat_eval.mjs <profile>` | 20 scripted chat questions against the real model |
+| GitHub Actions | Builds the Android app and walks through it on an emulator |
+
+## Known limits
+
+- No battery or mains-loss detection yet, so a power cut stops the monitor.
+- The maintenance model was tested on simulated trips only. It learns from the first 30 real trips.
+- Weather shifts all floor pressures together. The node corrects slowly while parked; after a long time off, record the floors again.
+- Door unit messages over ESP-NOW are not signed.
+- The Android app checks for alerts every 30 seconds.
+- It adds to the elevator's own alarm and the emergency services. It does not replace them.
 
 ## Contributions
 
@@ -110,26 +116,8 @@ All application logic (floor calibration and matching, event detection, data con
 | Mohamed Alsayed Selim (202300898) | [fill in] |
 | Alaa Mohamed Aladdin (202300746) | [fill in] |
 
-## Known limits (G2)
+## Reused work and AI use
 
-- Public broker without TLS or login; AWS IoT Core with TLS and per-device certificates is planned for G3.
-- Weather drift shifts all saved floor pressures together; re-zeroing at the ground floor is the next firmware change.
-- Black Pill USB does not enumerate on our board, so debug output goes through the ESP32.
+STM32duino and Arduino-ESP32 cores, Adafruit BMP085 Library, PubSubClient, Jetpack Compose and the AWS SDK.
 
-## Final system (AWS)
-
-STM32 sensors -> main ESP32 -> AWS IoT Core -> Lambda + DynamoDB -> phone app. SMS through the SIM800L is the backup.
-
-| Folder | What it is |
-|---|---|
-| `stm32_node` | Cabin sensors, emergency button, trips |
-| `esp32_main` | Cloud link, SMS, landing doors, dashboard on the "AsanseerGuard" hotspot (copy `secrets.example.h` to `secrets.h`) |
-| `door_ground`, `door_first` | Landing door units with a fixed floor; `door_unit` is the same with the floor typed once over serial |
-| `aws` | Backend and app. `node aws/deploy.mjs <profile>` deploys, `node --test aws/test.mjs` tests, `node aws/dev.mjs` runs it locally |
-
-The Android app is in `android/` (Kotlin, Jetpack Compose, native screens). GitHub Actions builds and signs it, walks through it on an emulator (`android/smoke.py`), and the APK is under [Releases](https://github.com/NotCodingRN/asanseer-guard/releases/latest). Phone alerts come from a background service that asks AWS every 30 seconds, so no Firebase is needed. Keep `android/.signing/`: updates must be signed with the same key. The web app at the AWS address still works for iPhones.
-
-`aws/.secrets.json` (first passwords) and `esp32_main/aws_certs.h` (device certificate) are private and git-ignored.
-The chat (Amazon Nova 2 Lite on Bedrock) only reads live facts, controls nothing, and allows 40 questions a day per account; anything about being trapped or hurt gets a fixed answer.
-The maintenance model is unsupervised anomaly detection: it learns the first 30 trips (vibration, jolts, seconds per floor) as a multivariate Gaussian and scores later trips by Mahalanobis distance. It was tested on simulated trips only.
-Accounts: house admin, ground floor, first floor. Names, SMS numbers and passwords are changed in the app; the ESP32 keeps a copy of the numbers for when the internet is down.
+Claude (Anthropic) drafted most of the code and documentation and ran the automated tests. The team chose the problem, built and soldered the hardware, uploaded the firmware and ran the hardware tests.

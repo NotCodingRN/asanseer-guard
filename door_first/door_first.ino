@@ -1,5 +1,5 @@
 // Asanseer Guard - landing door unit, first floor (floor 1).
-// Door contact between D27 and GND (closed door = contact closed = LOW).
+// Door contact between D27 and GND. The contact on this floor works the other way round: LOW = door open.
 // The floor is fixed below; nothing to type.
 // It finds the main unit by its hotspot name, then talks to it over ESP-NOW (no router, no password).
 // shortcut: packets are not signed, so someone nearby could fake a door; add an ESP-NOW key before a real install.
@@ -58,9 +58,9 @@ void setup() {
 }
 
 void loop() {
-  static bool last = digitalRead(DOOR_PIN), stable = last, dirty = true;   // dirty = tell the main unit now
+static bool last = digitalRead(DOOR_PIN) == LOW, stable = last, dirty = true;
   static unsigned long changedAt = 0, sentAt = 0, scannedAt = 0;
-  bool open = digitalRead(DOOR_PIN) == HIGH;
+  bool open = digitalRead(DOOR_PIN) == LOW;
   if (open != last) { last = open; changedAt = millis(); }
   if (open != stable && millis() - changedAt > 50) { stable = open; dirty = true; Serial.println(open ? "door OPEN" : "door closed"); }
   digitalWrite(LED, stable);

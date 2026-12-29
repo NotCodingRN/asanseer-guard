@@ -1,7 +1,8 @@
 // Asanseer Guard - main ESP32.
 // STM32 (Serial2, D32/D33) + landing door units (ESP-NOW) -> AWS IoT Core, SMS through the SIM800L, and its own dashboard.
 // Dashboard without internet: join Wi-Fi "AsanseerGuard", open http://192.168.4.1
-// SMS: the emergency button always sends one; the other alerts only when the cloud cannot be reached.
+// SMS: emergencies only. The button always sends one, a stuck cabin only when the cloud cannot be reached.
+// The SIM800L is checked once at start-up, then left alone until an emergency.
 // Everything is optional except the STM32: no aws_certs.h = no cloud, SIM800L silent = no SMS, no router = hotspot only.
 // Libraries: PubSubClient. Files next to this one: secrets.h (copy secrets.example.h) and aws_certs.h (made by aws/deploy.mjs).
 #include <WiFi.h>
@@ -71,14 +72,13 @@ String stamped(String json) {           // add the time, so events buffered offl
 // The app sends "P|0=+20...|1=+20...|A=+20..." (floors and house admin); it is kept in flash for when the internet is down.
 Preferences prefs;
 String phones;
-const int EVERYONE = 1000, ADMIN = 1001;
-void queueSms(const String &msg, int floor, bool urgent) {
+void queueSms(const String &msg, bool urgent) {      // to every saved number
   Sms m = {}; int n = 0;
   strlcpy(m.s, msg.c_str(), sizeof m.s); m.call = urgent;
   for (int a = phones.indexOf('|'); a >= 0 && n < 4;) {
     int b = phones.indexOf('|', a + 1), eq = phones.indexOf('=', a);
-    String who = phones.substring(a + 1, eq), number = phones.substring(eq + 1, b < 0 ? phones.length() : b);
-    if (who == "A" || floor == EVERYONE || (floor != ADMIN && who.toInt() == floor)) strlcpy(m.to[n++], number.c_str(), sizeof m.to[0]);
+    String number = phones.substring(eq + 1, b < 0 ? phones.length() : b);
+    strlcpy(m.to[n++], number.c_str(), sizeof m.to[0]);
     a = b;
   }
   if (!n) { out("no phone number for this SMS"); return; }
@@ -114,16 +114,15 @@ void raise(const String &json) {        // send an event to the cloud, the log a
   xQueueSend(eventQ, &t, 0);
   out(">>> " + json);
 
-  const char *names[] = {"sos", "stuck", "shaft_open", "door_open"};
-  static unsigned long sentAt[4] = {};
-  for (int i = 0; i < 4; i++) {
+  const char *names[] = {"sos", "stuck"};
+  static unsigned long sentAt[2] = {};
+  for (int i = 0; i < 2; i++) {
     if (e != names[i]) continue;
     if (i > 0 && cloudUp) return;       // the app gets it; SMS is the backup
     if (sentAt[i] && millis() - sentAt[i] < SMS_GAP_S * 1000) return;
     sentAt[i] = millis() | 1;
-    const char *what[] = {"EMERGENCY button pressed, cabin near floor", "Cabin STUCK between floors, near floor",
-                          "DANGER: landing door open without the cabin, floor", "Door left open, floor"};
-    queueSms(String("Asanseer Guard: ") + what[i] + " " + f, i < 2 ? EVERYONE : (int)f, i == 0);
+    const char *what[] = {"EMERGENCY button pressed, cabin near floor", "Cabin STUCK between floors, near floor"};
+    queueSms(String("Asanseer Guard: ") + what[i] + " " + f, i == 0);
   }
 }
 
@@ -220,13 +219,18 @@ void onCloud(char*, byte *p, unsigned n) {
 
 void cloudTask(void*) {
   unsigned long triedAt = 0;
-  bool started = false;
+  bool started = false, told = false;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(20));
     if (WiFi.status() != WL_CONNECTED) {
       cloudUp = false;
       // a joining attempt moves the hotspot's channel, so do not try non-stop
-      if (!started || millis() - triedAt > 60000) { started = true; triedAt = millis(); WiFi.begin(WIFI_SSID, WIFI_PASS); }
+      if (!started || millis() - triedAt > 60000) { started = true; told = false; triedAt = millis(); WiFi.begin(WIFI_SSID, WIFI_PASS); }
+      if (!told && millis() - triedAt > 15000) {
+        told = true;
+        char s[120]; snprintf(s, sizeof s, "Wi-Fi: %s \"%s\", trying again every minute", WiFi.status() == WL_NO_SSID_AVAIL ? "cannot find (off, too far or 5 GHz only)" : "cannot join (check the password)", WIFI_SSID);
+        note(s);
+      }
       continue;
     }
 #if HAS_CLOUD
@@ -282,16 +286,17 @@ bool sendSms(const char *to, const char *msg) {
   char cmd[40]; snprintf(cmd, sizeof cmd, "AT+CMGS=\"%s\"", to);
   if (ask(cmd, ">", 5000).indexOf(">") < 0) { Serial1.write(27); return false; }
   Serial1.print(msg); Serial1.write(26);                       // Ctrl+Z sends it
-  return ask(nullptr, "+CMGS:", 60000).indexOf("+CMGS:") >= 0;
+  bool sent = ask(nullptr, "+CMGS:", 60000).indexOf("+CMGS:") >= 0;
+  vTaskDelay(pdMS_TO_TICKS(500));                              // the closing OK comes a moment later; the next ask() throws it away
+  return sent;
 }
 
 void simTask(void*) {
   Serial1.begin(9600, SERIAL_8N1, 26, 27);
-  vTaskDelay(pdMS_TO_TICKS(5000));
+  Sms m;
+  if (!xQueuePeek(smsQ, &m, pdMS_TO_TICKS(30000))) checkSim();   // once, after the module had time to find the network
   for (;;) {
-    checkSim();
-    Sms m;
-    if (!xQueueReceive(smsQ, &m, pdMS_TO_TICKS(30000))) continue;
+    xQueueReceive(smsQ, &m, portMAX_DELAY);                      // sleeps here until an emergency
     const int N = 4;
     bool done[N] = {};
     for (int round = 0; round < 3; round++) {                  // three tries, 15 s apart
@@ -301,10 +306,11 @@ void simTask(void*) {
         if (done[i] || !m.to[i][0]) continue;
         if (simReg == 1) done[i] = sendSms(m.to[i], m.s);
         all &= done[i];
-        note(done[i] ? "SMS sent" : simReg == 1 ? "SMS failed" : simReg == 0 ? "SMS waiting: no mobile network" : "SMS waiting: SIM800L not answering");
+        if (done[i]) note("SMS sent");
       }
       if (all) break;
-      vTaskDelay(pdMS_TO_TICKS(15000));
+      if (round < 2) vTaskDelay(pdMS_TO_TICKS(15000));
+      else note(simReg == 1 ? "SMS not sent to everyone: sending failed" : simReg == 0 ? "SMS not sent: no mobile network" : "SMS not sent: SIM800L not answering");
     }
     if (m.call && CALL_ON_SOS && m.to[0][0] && simReg == 1) {
       char cmd[40]; snprintf(cmd, sizeof cmd, "ATD%s;", m.to[0]);
@@ -421,7 +427,6 @@ void loop() {
   while (xQueueReceive(cmdQ, &t, 0)) {
     String c = t.s;
     if (c.startsWith("P")) savePhones(c);
-    else if (c == "M") queueSms("Asanseer Guard: rides are rougher than normal, please book maintenance", ADMIN, false);
     else if (validCmd(c)) { Serial2.println(c); out("command from the app: " + c); }
   }
   delay(2);
