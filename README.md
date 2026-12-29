@@ -123,12 +123,14 @@ On simulated trips (`node aws/model_eval.mjs`) it catches every elevator that ri
 
 ## Contributions
 
+All four members contributed equally.
+
 | Member | Contribution |
 |---|---|
-| Youssef Mamdouh (202300659) | [fill in] |
-| Youssef Zaher Fouda (202300641) | [fill in] |
-| Mohamed Alsayed Selim (202300898) | [fill in] |
-| Alaa Mohamed Aladdin (202300746) | [fill in] |
+| Youssef Mamdouh (202300659) | 10/10 |
+| Youssef Zaher Fouda (202300641) | 10/10 |
+| Mohamed Alsayed Selim (202300898) | 10/10 |
+| Alaa Mohamed Aladdin (202300746) | 10/10 |
 
 ## Reused work and AI use
 
