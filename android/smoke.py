@@ -49,7 +49,7 @@ try:
     adb('shell', 'input', 'swipe', '500', '1700', '500', '700', '400'); find('Record ground floor', scroll=True); shot('8-admin')
     tap('Lift')
     for _ in range(4): adb('shell', 'input', 'swipe', '500', '700', '500', '1900', '150')
-    x, y = find('Phone alerts'); adb('shell', 'input', 'tap', '950', str(y + 30)); wait_note('Watching the lift', 20)
+    tap('Phone alerts'); wait_note('Watching the lift', 20)
     time.sleep(5); adb('shell', 'input', 'keyevent', '3'); time.sleep(2)                # app closed, then somebody presses the button
     urllib.request.urlopen('http://localhost:8080/api/dev-sos'); wait_note('Emergency button pressed near first floor', 50)
     adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('9-notification'); adb('shell', 'cmd', 'statusbar', 'collapse')

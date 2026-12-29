@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -71,7 +73,7 @@ fun <T> Choices(options: List<Pair<T, String>>, selected: T, pick: (T) -> Unit) 
 }
 
 @Composable
-fun Second(text: String, enabled: Boolean = true, click: () -> Unit) = OutlinedButton(click, Modifier.fillMaxWidth(), enabled) { Text(text) }
+fun Second(text: String, enabled: Boolean = true, click: () -> Unit) = OutlinedButton(click, Modifier.fillMaxWidth(), enabled, colors = ButtonDefaults.outlinedButtonColors(contentColor = Ink)) { Text(text) }
 
 @Composable
 fun Note(text: String) { if (text.isNotEmpty()) Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted, fontSize = 14.sp) }
@@ -119,7 +121,7 @@ fun LiftScreen(d: Lift) = Page {
             Text("${m.n} of ${m.need} trips", color = Muted, fontSize = 14.sp)
         } else {
             Text(if (m.alert) "Book maintenance: ${why(m.why)}" else "Running normally", color = if (m.alert) Bad else Good, fontWeight = FontWeight.Bold)
-            LinearProgressIndicator({ m.health / 100f }, Modifier.fillMaxWidth(), color = if (m.health <= 50) Bad else Good, trackColor = Line)
+            LinearProgressIndicator({ m.health / 100f }, Modifier.fillMaxWidth(), color = if (m.health <= 50) Bad else Good, trackColor = Line, drawStopIndicator = {})
             Text("Health ${m.health}%. Vibration ${m.now[0]} mg, normally ${m.normal[0]} mg. Jolts ${m.now[1]} mg, normally ${m.normal[1]} mg.", color = Muted, fontSize = 14.sp)
         }
         App.trips?.let { if (it.trips.isNotEmpty()) TripGraph(it) }
@@ -254,13 +256,14 @@ fun AlertsSwitch(what: String) {
             try { context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))) } catch (_: Exception) { }   // some phones have no such screen
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) turnOn() else note = "Allow notifications for Asanseer Guard in your phone settings, then try again." }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val change = { on: Boolean ->
+        if (!on) App.setAlerts(false)
+        else if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else turnOn()
+    }
+    Row(Modifier.toggleable(App.alertsOn, role = Role.Switch, onValueChange = change), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text("Phone alerts", fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(what, color = Muted, fontSize = 14.sp) }
-        Switch(App.alertsOn, { on ->
-            if (!on) App.setAlerts(false)
-            else if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else turnOn()
-        })
+        Switch(App.alertsOn, null)
     }
     Note(note)
 }
