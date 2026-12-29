@@ -23,11 +23,13 @@ cabin sensors --I2C/GPIO--> STM32F401 --UART--> main ESP32 --MQTT over TLS--> AW
 | `door_ground`, `door_first` | Landing door units. `door_unit` is the same with the floor typed once over serial |
 | `aws` | Backend, web app, deploy script and tests |
 | `android` | Native Android app (Kotlin, Jetpack Compose) |
-| `docs/wiring.pdf` | Breadboard drawings |
+| `docs/schematic.png`, `docs/wiring.pdf` | Circuit schematic and breadboard drawings |
 | `calibrate_esp32`, `esp32_sim800_test`, `link_test_*`, `sensor_test_*` | Bench tests |
 | `esp32_gateway`, `esp32_hw_test`, `app` | Earlier versions from the G2 prototype, not used in the final system |
 
 ## Wiring
+
+![Schematic](docs/schematic.png)
 
 | Part | Connects to |
 |---|---|
@@ -39,7 +41,7 @@ cabin sensors --I2C/GPIO--> STM32F401 --UART--> main ESP32 --MQTT over TLS--> AW
 | SIM800L | TXD to ESP32 D26. ESP32 D27 through 1 k to RXD, with 10 k from RXD to GND. GND to GND |
 | Landing door contact | D27 and GND of that floor's door ESP32 |
 
-**The SIM800L needs its own 3.7 to 4.2 V supply that can give 2 A**, with 1000 uF beside it. It restarts again and again on a laptop USB port. Never give it 5 V.
+**The SIM800L needs its own 3.7 to 4.2 V supply that can give 2 A**, with 1000 uF beside it. We use a separate power bank with one 1N4007 diode in series, which gives 4.1 to 4.3 V at the module. It restarts again and again on a laptop USB port. Never give it 5 V directly.
 
 ## Setup
 
@@ -90,18 +92,30 @@ STM32 to ESP32, one JSON object per line:
 
 The main ESP32 adds landing door events (`"landing":1`), `shaft_open` (landing door open while the cabin is elsewhere), `door_lost` and a timestamp. It publishes to `asg/<site>/up` and listens on `asg/<site>/cmd`. Floor commands are `S<floor>`, `L` (list) and `X` (delete all).
 
+## Machine learning model
+
+The maintenance warning is unsupervised anomaly detection, in `aws/src/core.mjs` (`learn` and `health`).
+
+1. Each trip gives three features: average vibration, strongest jolt and seconds per floor.
+2. The first 30 trips train a multivariate Gaussian (mean and covariance) for that one elevator.
+3. Each later trip gets its squared Mahalanobis distance from normal. Only changes for the worse count.
+4. A smoothed score above 11.3 (99% point of chi-square, 3 features) raises one maintenance warning. The admin can restart the learning after a repair.
+
+On simulated trips (`node aws/model_eval.mjs`) it catches every elevator that rides 40% rougher, within about 7 trips, but only 1 in 200 at 20% rougher. It has not learned from real trips yet.
+
 ## Tests
 
 | Command | What it checks |
 |---|---|
 | `node --test aws/test.mjs` | 20 backend tests: alerts, accounts, limits, maintenance model, chat |
 | `node aws/chat_eval.mjs <profile>` | 20 scripted chat questions against the real model |
+| `node aws/model_eval.mjs` | How large a change the maintenance model can catch (simulated trips) |
 | GitHub Actions | Builds the Android app and walks through it on an emulator |
 
 ## Known limits
 
 - No battery or mains-loss detection yet, so a power cut stops the monitor.
-- The maintenance model was tested on simulated trips only. It learns from the first 30 real trips.
+- The maintenance model was tested on simulated trips only. It learns from the first 30 real trips. Trips are recorded only between ground and first floor (`LAST_FLOOR` in `stm32_node`).
 - Weather shifts all floor pressures together. The node corrects slowly while parked; after a long time off, record the floors again.
 - Door unit messages over ESP-NOW are not signed.
 - The Android app checks for alerts every 30 seconds.
