@@ -155,3 +155,9 @@ test('an account keeps its 10 newest phones for alerts and cannot push others ou
   const all = await s.db.query('sub#'); assert.equal(all.filter(x => x.id === '1').length, 1);
   assert.deepEqual(all.filter(x => x.id === '0').map(x => x.at - NOW).sort((a, b) => a - b), [15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
 });
+test('the Android app gets only this person\'s alerts of the last hour', async () => {
+  const s = await setup(), get = async as => json(await s.call('GET', '/api/alerts', { as })).items.map(x => x.e + x.floor).sort();
+  for (const [e, floor, age] of [['sos', 0, 4000], ['sos', 1, 60], ['door_open', 0, 50], ['door_open', 1, 40], ['door_closed', 1, 30], ['sensor_lost', 0, 20]]) await ingest({ t: 'evt', e, floor, ts: NOW - age }, s.ctx);
+  assert.deepEqual(await get('0'), ['door_open0', 'sos1']); assert.deepEqual(await get('1'), ['door_open1', 'sos1']);
+  assert.deepEqual(await get('admin'), ['door_open0', 'door_open1', 'sensor_lost0', 'sos1']);
+});

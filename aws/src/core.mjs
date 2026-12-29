@@ -218,6 +218,8 @@ export async function api({ method, path, query = {}, auth = '', ip = '', body }
     case 'GET /api/alert': {                                 // asked by the service worker when a push arrives
       return json(200, strip((await events(undefined, 20)).find(x => wants(x.e, x.floor, { admin, floor }) && now - x.ts < 3600)) || {});
     }
+    case 'GET /api/alerts':                                  // polled by the Android app: this person's alerts of the last hour
+      return json(200, { items: (await events(`evt#${String(Math.floor(now - 3600)).padStart(11, '0')}`, 20)).filter(x => wants(x.e, x.floor, { admin, floor })).map(strip) });
     case 'GET /api/export.csv': {
       if (!admin) return json(403, { error: 'Admins only' });
       const from = String(Math.floor(now - days * 86400)).padStart(11, '0');

@@ -29,6 +29,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       if (!/^[a-z0-9-]+\.(html|js|png|webmanifest)$/.test(file)) { s.writeHead(404); return s.end(); }
       s.writeHead(200, { 'content-type': types[file.split('.')[1]] }); return s.end(readFileSync(new URL(`src/app/${file}`, import.meta.url)));
     }
+    if (u.pathname === '/api/dev-sos') { await ingest({ t: 'evt', e: 'sos', floor: 1 }, ctx); return s.end(); }   // pretend somebody pressed the button
     let b = ''; for await (const c of q) b += c;
     const r = await api({ method: q.method, path: u.pathname, query: Object.fromEntries(u.searchParams), auth: q.headers.authorization, body: b && JSON.parse(b) },
       { db, sessionKey: 'dev', vapidPublic: '', publish, ask: async (system, turns) => `(pretend reply to "${turns.at(-1)}")\n${system.split('FACTS\n')[1]}` });

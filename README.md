@@ -127,7 +127,7 @@ STM32 sensors -> main ESP32 -> AWS IoT Core -> Lambda + DynamoDB -> phone app. S
 | `door_ground`, `door_first` | Landing door units with a fixed floor; `door_unit` is the same with the floor typed once over serial |
 | `aws` | Backend and app. `node aws/deploy.mjs <profile>` deploys, `node --test aws/test.mjs` tests, `node aws/dev.mjs` runs it locally |
 
-The Android app is in `android/`. GitHub Actions builds and signs it, and the APK is under [Releases](https://github.com/NotCodingRN/asanseer-guard/releases/latest). It shows the AWS app full screen, so changes to `aws/src/app` need a deploy but no new APK. Keep `android/.signing/`: updates must be signed with the same key.
+The Android app is in `android/` (Kotlin, Jetpack Compose, native screens). GitHub Actions builds and signs it, walks through it on an emulator (`android/smoke.py`), and the APK is under [Releases](https://github.com/NotCodingRN/asanseer-guard/releases/latest). Phone alerts come from a background service that asks AWS every 30 seconds, so no Firebase is needed. Keep `android/.signing/`: updates must be signed with the same key. The web app at the AWS address still works for iPhones.
 
 `aws/.secrets.json` (first passwords) and `esp32_main/aws_certs.h` (device certificate) are private and git-ignored.
 The chat (Amazon Nova 2 Lite on Bedrock) only reads live facts, controls nothing, and allows 40 questions a day per account; anything about being trapped or hurt gets a fixed answer.
